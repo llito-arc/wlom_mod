@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spriter_data scml_version="1.0" generator="BrashMonkey Spriter" generator_version="r11">
+    <folder id="0" name="finback">
+        <file id="0" name="finback/finback-0.png" width="500" height="500" pivot_x="0.520832" pivot_y="0.186585"/>
+    </folder>
+    <folder id="1" name="head_up">
+        <file id="0" name="head_up/head_up-0.png" width="500" height="550" pivot_x="0.53" pivot_y="0.258182"/>
+    </folder>
+    <entity id="0" name="extra_fin">
+        <animation id="0" name="fin_back" length="1000" interval="100">
+            <mainline>
+                <key id="0">
+                    <object_ref id="0" timeline="0" key="0" z_index="0"/>
+                </key>
+            </mainline>
+            <timeline id="0" name="finback-0">
+                <key id="0" spin="0">
+                    <object folder="0" file="0" x="0" y="0" angle="0"/>
+                </key>
+            </timeline>
+        </animation>
+        <animation id="1" name="head_back" length="1000" interval="100">
+            <mainline>
+                <key id="0">
+                    <object_ref id="0" timeline="0" key="0" z_index="0"/>
+                </key>
+            </mainline>
+            <timeline id="0" name="head_up-0">
+                <key id="0" spin="0">
+                    <object folder="1" file="0" x="0" y="0" angle="0"/>
+                </key>
+            </timeline>
+        </animation>
+    </entity>
+</spriter_data>
