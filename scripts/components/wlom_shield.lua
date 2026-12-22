@@ -122,22 +122,23 @@ function WlomShield:ClearCasterUpkeep()
     end
 end
 
-function WlomShield:Activate(duration, caster)
-
+function WlomShield:Activate(duration, caster, empowered)
     self.activated_time = GetTime()
     self:ClearCasterUpkeep()
 
+    local buffs = (empowered and WLOM_TELESTAFF ~= nil) and WLOM_TELESTAFF.SHIELD_BUFFS or nil
+
     self.caster = caster
-    self.max_hp = TUNING.WLOM_SHIELD_HP or 400
+    self.max_hp = math.floor((TUNING.WLOM_SHIELD_HP or 400) * (buffs ~= nil and buffs.hp_mult or 1.0))
     self.hp = self.max_hp
-    duration = duration or TUNING.WLOM_SHIELD_DURATION or 30
+    duration = (duration or TUNING.WLOM_SHIELD_DURATION or 30) * (buffs ~= nil and buffs.duration_mult or 1.0)
 
     self.inst:AddTag("forcefield")
     self.inst:AddTag("wlom_shielded")
 
-    -- Drenaje de mantenimiento en el lanzador (-20/60 cordura/seg) y corte si baja del 20%
+    -- Drenaje de mantenimiento en el lanzador y corte si baja del 20%
     if self.caster ~= nil and self.caster:IsValid() then
-        local upkeep = TUNING.WLOM_SHIELD_UPKEEP or (20 / 60)
+        local upkeep = (TUNING.WLOM_SHIELD_UPKEEP or (25 / 60)) * (buffs ~= nil and buffs.upkeep_mult or 1.0)
         if self.caster.components.sanity ~= nil and self.caster.components.sanity.externalmodifiers ~= nil then
             self.caster.components.sanity.externalmodifiers:SetModifier(self.inst, -upkeep, "wlom_shield_upkeep")
         end
@@ -229,7 +230,7 @@ function WlomShield:Activate(duration, caster)
         self.leash_task = nil
     end
     if self.caster ~= nil and self.caster ~= self.inst then
-        local max_leash = TUNING.WLOM_SHIELD_LEASH_RANGE or 18
+        local max_leash = (TUNING.WLOM_SHIELD_LEASH_RANGE or 25) * (buffs ~= nil and buffs.range_mult or 1.0)
         local max_leash_sq = max_leash * max_leash
         self.leash_task = self.inst:DoPeriodicTask(0.5, function()
             if self.caster == nil or not self.caster:IsValid() or self.caster:HasTag("playerghost") then

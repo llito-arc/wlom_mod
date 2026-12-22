@@ -8,6 +8,8 @@ PrefabFiles = {
     "wlom_flower",
     "wlom_fruit",
     "wlom_shield",
+    "wlom_potions",
+    "wlom_extranger",
 }
 
 Assets = {
@@ -60,12 +62,20 @@ modimport("scripts/modmain/wlom_actions.lua")
 modimport("scripts/modmain/wlom_telestaff.lua")
 modimport("scripts/modmain/wlom_affinities.lua")
 modimport("scripts/modmain/wlom_recipes.lua")
+modimport("scripts/modmain/wlom_extranger_strings.lua")
+modimport("scripts/modmain/wlom_extranger_world.lua")
 
-GLOBAL.FORGEMATERIALS.WLOM_DARKNESS = "wlom_darkness"
+GLOBAL.FUELTYPE.WLOM_DARKNESS = "WLOM_DARKNESS"
+GLOBAL.FOODTYPE.WLOM_DARKNESS = "WLOM_DARKNESS"
+AddIngredientValues({"wlom_fruit"}, { fruit = 1.5, sweetener = 1, magic = 1 }, false)
 
 RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_ribbon.xml"), "wlom_ribbon.tex")
 RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_darkness.xml"), "wlom_darkness.tex")
 RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_corbat.xml"), "wlom_corbat.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_health1.xml"), "wlom_health1.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_health2.xml"), "wlom_health2.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_vision.xml"),  "wlom_vision.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_speed.xml"),   "wlom_speed.tex")
 -- ==========================================
 -- 2. CHARACTER SETUP
 -- ==========================================
@@ -81,6 +91,123 @@ local skin_modes = {
         offset = { 0, -25 } 
     },
 }
+
+-- En modmain.lua (no olvides añadir "wlom_extranger" a PrefabFiles)
+local EXTRANGER_LIGHT_PREFABS = {
+    torch = true, lantern = true, minerhat = true, lighter = true,
+    redlantern = true, pumpkin_lantern = true, yellowstaff = true,
+    opalstaff = true, yellowamulet = true, fireflies = true,
+    lightbulb = true, wormlight = true, wormlight_lesser = true,
+}
+
+local function PlayerHasLightItem(player)
+    local inv = player.components.inventory
+    if inv == nil then
+        return false
+    end
+    return inv:FindItem(function(item)
+        return EXTRANGER_LIGHT_PREFABS[item.prefab]
+            or item:HasTag("lighter")
+            or item:HasTag("lightbattery")
+    end) ~= nil
+end
+
+local function IsSpotCompletelyDark(x, z)
+    if GLOBAL.TheSim:GetLightAtPoint(x, 0, z) >= 0.08 then
+        return false
+    end
+
+    local ents = GLOBAL.TheSim:FindEntities(x, 0, z, 16, nil, { "INLIMBO", "player" })
+    for _, ent in ipairs(ents) do
+        if ent.Light ~= nil
+            or ent:HasTag("lightsource")
+            or ent:HasTag("campfire")
+            or ent:HasTag("lighter")
+        then
+            return false
+        end
+    end
+
+    return true
+end
+
+AddPrefabPostInit("cave", function(world)
+    if not world.ismastersim then
+        return
+    end
+
+    world:DoPeriodicTask(60, function()
+        -- Máximo 1 activo en las cuevas
+        if world._wlom_extranger ~= nil and world._wlom_extranger:IsValid() then
+            return
+        end
+
+        for _, player in ipairs(GLOBAL.AllPlayers) do
+            if player:IsValid()
+                and player:HasTag("wlom")
+                and not player:HasTag("playerghost")
+            then
+                local light = player.LightWatcher ~= nil and player.LightWatcher:GetLightValue() or 1
+                if light < 0.25 and not PlayerHasLightItem(player) then
+                    local x, y, z = player.Transform:GetWorldPosition()
+                    local nearby = GLOBAL.FindPlayersInRange(x, y, z, 30, true)
+
+                    -- Solo si Wlom está completamente solo (probabilidad: 0.5% cada minuto)
+                    if #nearby == 1 and math.random() < 0.005 then
+                        local base_pos = GLOBAL.Vector3(x, 0, z)
+                        for _ = 1, 8 do
+                            local offset = GLOBAL.FindWalkableOffset(
+                                base_pos,
+                                math.random() * 2 * math.pi,
+                                10 + math.random() * 4,
+                                12,
+                                true,
+                                false
+                            )
+                            if offset ~= nil then
+                                local sx, sz = x + offset.x, z + offset.z
+                                if IsSpotCompletelyDark(sx, sz) then
+                                    local ext = GLOBAL.SpawnPrefab("wlom_extranger")
+                                    if ext ~= nil then
+                                        ext.Transform:SetPosition(sx, 0, sz)
+                                        world._wlom_extranger = ext
+                                        return
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+AddPrefabPostInit("world", function(world)
+    if not world.ismastersim then
+        return
+    end
+
+    world._wlom_met_extranger = world._wlom_met_extranger or {}
+
+    local old_OnSave = world.OnSave
+    world.OnSave = function(ent, data)
+        if old_OnSave ~= nil then
+            old_OnSave(ent, data)
+        end
+        data.wlom_met_extranger = ent._wlom_met_extranger
+    end
+
+    local old_OnLoad = world.OnLoad
+    world.OnLoad = function(ent, data)
+        if old_OnLoad ~= nil then
+            old_OnLoad(ent, data)
+        end
+        if data ~= nil and data.wlom_met_extranger ~= nil then
+            ent._wlom_met_extranger = data.wlom_met_extranger
+        end
+    end
+end)
 
 -- Add mod character to mod character list. Also specify a gender. Possible genders are MALE, FEMALE, ROBOT, NEUTRAL, and PLURAL.
 AddModCharacter("wlom", "FEMALE", skin_modes)

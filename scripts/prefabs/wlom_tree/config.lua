@@ -37,9 +37,14 @@ M.SEED_PREFABS = {
 -- ===========================================================================
 --                           AJUSTES GENERALES
 -- ===========================================================================
-M.SAPLING_NIGHT_TIME   = 900   -- ~10 días medios de noche acumulada
+M.SAPLING_NIGHT_TIME   = 400   -- ~10 días medios de noche acumulada
 M.TICK_INTERVAL        = 5     -- Segundos entre comprobaciones
 M.GEM_EAT_RADIUS       = 6
+-- Purificación de Nightmare Fuel -> Darkness
+M.FUEL_PURIFY_RADIUS = 6   -- Mismo radio que las gemas
+M.FUEL_PURIFY_TIME   = 15  -- Segundos que tarda en convertir 1 nightmarefuel en 1 wlom_darkness
+M.FUEL_PURIFY_COUNT  = 1   -- Cantidad de wlom_darkness que genera por cada fuel
+
 M.CLEAR_SPACE_RADIUS   = 8
 M.VISIT_RADIUS         = 10
 
@@ -89,7 +94,7 @@ M.STAGES = {
         sway_anim               = "baby_loop",
         spawn_anim              = "baby_spawn",
         physics_radius          = 0.5,
-        night_time              = 1800,
+        night_time              = 1000,
         burn_fx_level           = 2,
         burn_time               = TUNING.TREE_BURN_TIME * 0.5,
         flashpoint_base         = 5,
@@ -104,7 +109,7 @@ M.STAGES = {
         darkness_max_nearby     = 3,
         garden_radius           = 10,
         garden_spawn_cd         = TUNING.TOTAL_DAY_TIME * 2.5,
-        garden_caps             = { fireflies = 1, mushroom = 1, berry = 1 },
+        garden_caps             = { fireflies = 3, mushroom = 3, berry = 0 },
         flower_max              = 5,
         flower_spawn_cd         = TUNING.TOTAL_DAY_TIME * 1.0, -- 1 flor cada día
         night_aura_radius       = 5,
@@ -116,7 +121,7 @@ M.STAGES = {
         sway_anim               = "mid_loop",
         spawn_anim              = "mid_spawn",
         physics_radius          = 0.75,
-        night_time              = 2700,
+        night_time              = 1800,
         burn_fx_level           = 3,
         burn_time               = TUNING.TREE_BURN_TIME * 0.75,
         flashpoint_base         = 10,
@@ -127,13 +132,13 @@ M.STAGES = {
         light_radius            = 11,
         light_intensity         = 0.17,
         darkness_shelter_radius = 15,
-        darkness_spawn_cd       = TUNING.TOTAL_DAY_TIME * 0.75,
+        darkness_spawn_cd       = TUNING.TOTAL_DAY_TIME * 0.5,
         darkness_max_nearby     = 4,
         garden_radius           = 12.5,
         garden_spawn_cd         = TUNING.TOTAL_DAY_TIME * 2.0,
-        garden_caps             = { fireflies = 2, mushroom = 2, berry = 2 },
+        garden_caps             = { fireflies = 5, mushroom = 5, berry = 2 },
         flower_max              = 10,
-        flower_spawn_cd         = TUNING.TOTAL_DAY_TIME * 0.75,
+        flower_spawn_cd         = TUNING.TOTAL_DAY_TIME * 0.5,
         night_aura_radius       = 9,
         fruit_amount            = 2,
     },
@@ -154,13 +159,13 @@ M.STAGES = {
         light_radius            = 14,
         light_intensity         = 0.20,
         darkness_shelter_radius = 18,
-        darkness_spawn_cd       = TUNING.TOTAL_DAY_TIME * 0.5,
+        darkness_spawn_cd       = TUNING.TOTAL_DAY_TIME * 0.2,
         darkness_max_nearby     = 6,
         garden_radius           = 15,
         garden_spawn_cd         = TUNING.TOTAL_DAY_TIME * 1.5,
-        garden_caps             = { fireflies = 3, mushroom = 3, berry = 3 },
-        flower_max              = 15,
-        flower_spawn_cd         = TUNING.TOTAL_DAY_TIME * 0.5, -- 2 flores cada día
+        garden_caps             = { fireflies = 10, mushroom = 7, berry = 5 },
+        flower_max              = 25,
+        flower_spawn_cd         = TUNING.TOTAL_DAY_TIME * 0.2, -- 2 flores cada día
         night_aura_radius       = 15,
         fruit_amount            = 3,
     },

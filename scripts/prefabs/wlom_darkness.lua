@@ -301,8 +301,26 @@ local function fn()
     inst:AddComponent("stackable")
     inst.components.stackable.maxsize = TUNING.STACK_SIZE_SMALLITEM
 
-    inst:AddComponent("forgerepair")
-    inst.components.forgerepair:SetRepairMaterial("wlom_darkness")
+    inst:AddComponent("edible")
+    inst.components.edible.foodtype = FOODTYPE.WLOM_DARKNESS
+    inst.components.edible.healthvalue = 0
+    inst.components.edible.hungervalue = 2
+    inst.components.edible.sanityvalue = 3
+
+    inst.components.edible:SetOnEatenFn(function(inst, eater)
+        if eater ~= nil and eater:IsValid() then
+            local fx = SpawnPrefab("statue_transition_2")
+            if fx ~= nil then
+                local x, y, z = eater.Transform:GetWorldPosition()
+                fx.Transform:SetPosition(x, y + 1, z)
+                fx.Transform:SetScale(0.5, 0.5, 0.5)
+            end
+        end
+    end)
+
+    inst:AddComponent("fuel")
+    inst.components.fuel.fueltype = FUELTYPE.WLOM_DARKNESS
+    inst.components.fuel.fuelvalue = 1 -- El escudo aplica el 15% exacto al recibirlo
 
     inst:AddComponent("inventoryitem")
     inst.components.inventoryitem.imagename = "wlom_darkness"

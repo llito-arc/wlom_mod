@@ -1,7 +1,22 @@
+local assets =
+{
+    Asset("ANIM", "anim/wlom_fruit.zip"),
+    Asset("ATLAS", "images/inventoryimages/wlom_fruit.xml"),
+    Asset("IMAGE", "images/inventoryimages/wlom_fruit.tex"),
+}
+
 local prefabs =
 {
     "spoiled_food",
 }
+
+-- ===========================================================================
+--                           ATRIBUTOS DE WLOM_FRUIT
+-- ===========================================================================
+local FRUIT_HEALTH = 20
+local FRUIT_HUNGER = 25
+local FRUIT_SANITY = 25
+local FRUIT_PERISH = TUNING.PERISH_MED -- 10 días
 
 local function fn()
     local inst = CreateEntity()
@@ -12,13 +27,14 @@ local function fn()
 
     MakeInventoryPhysics(inst)
 
-    -- Placeholder visual hasta tener su propio SCML e icono
-    inst.AnimState:SetBank("wormlight_lesser")
-    inst.AnimState:SetBuild("wormlight_lesser")
+    -- Placeholder visual en el suelo hasta tener su propio SCML
+    inst.AnimState:SetBank("wlom_fruit")
+    inst.AnimState:SetBuild("wlom_fruit")
     inst.AnimState:PlayAnimation("idle")
     inst.AnimState:SetMultColour(0.75, 0.35, 1, 1)
 
     inst:AddTag("wlom_fruit")
+    inst:AddTag("fruit")
     MakeInventoryFloatable(inst, "small", 0.1)
 
     inst.entity:SetPristine()
@@ -33,16 +49,17 @@ local function fn()
     inst.components.stackable.maxsize = TUNING.STACK_SIZE_SMALLITEM
 
     inst:AddComponent("inventoryitem")
-    inst.components.inventoryitem.imagename = "wormlight_lesser"
+    inst.components.inventoryitem.atlasname = "images/inventoryimages/wlom_fruit.xml"
+    inst.components.inventoryitem.imagename = "wlom_fruit"
 
     inst:AddComponent("edible")
     inst.components.edible.foodtype = FOODTYPE.VEGGIE
-    inst.components.edible.healthvalue = 3
-    inst.components.edible.hungervalue = 12.5
-    inst.components.edible.sanityvalue = 5
+    inst.components.edible.healthvalue = FRUIT_HEALTH
+    inst.components.edible.hungervalue = FRUIT_HUNGER
+    inst.components.edible.sanityvalue = FRUIT_SANITY
 
     inst:AddComponent("perishable")
-    inst.components.perishable:SetPerishTime(TUNING.PERISH_MED)
+    inst.components.perishable:SetPerishTime(FRUIT_PERISH)
     inst.components.perishable:StartPerishing()
     inst.components.perishable.onperishreplacement = "spoiled_food"
 
@@ -55,4 +72,4 @@ local function fn()
     return inst
 end
 
-return Prefab("wlom_fruit", fn, nil, prefabs)
+return Prefab("wlom_fruit", fn, assets, prefabs)

@@ -31,7 +31,7 @@ local SHIELD_COOLDOWN             = 3.0   -- Menos cooldown que Wigfrid (5s)
 local SHIELD_COOLDOWN_ONEQUIP     = 1.0   -- Cooldown breve al equipar
 local SHIELD_PARRY_CD_REDUCTION   = 0.5   -- Al bloquear con éxito, avanza la recarga al 50%
 
-local REPAIR_PERCENT_PER_DARKNESS = 0.25  -- Cada wlom_darkness recupera 25% de durabilidad
+local REPAIR_PERCENT_PER_DARKNESS = 0.15  -- ~7 wlom_darkness para rellenarlo del 0% al 100%
 
 ------------------------------------------------------------------------------------------------------------------------
 
@@ -90,9 +90,25 @@ local function UpdateBrokenState(inst)
         end
     end
 
-    if inst.components.forgerepairable ~= nil and inst.components.armor ~= nil then
-        inst.components.forgerepairable:SetRepairable(inst.components.armor:GetPercent() < 1)
+    if inst.components.fueled ~= nil and inst.components.armor ~= nil then
+        inst.components.fueled.currentfuel = inst.components.armor.condition
+        inst.components.fueled.accepting = inst.components.armor:GetPercent() < 1
     end
+end
+
+local function OnTakeFuelItem(inst, item, fuelvalue, doer)
+    if inst.components.armor ~= nil then
+        inst.components.armor:Repair(SHIELD_ARMOR * REPAIR_PERCENT_PER_DARKNESS)
+    end
+    UpdateBrokenState(inst)
+
+    if doer ~= nil then
+        local fx = SpawnPrefab("shadow_puff")
+        if fx ~= nil then
+            fx.Transform:SetPosition(doer.Transform:GetWorldPosition())
+        end
+    end
+    inst.SoundEmitter:PlaySound("dontstarve/common/nightmareAddFuel")
 end
 
 local function OnRepaired(inst, doer, repair_item)
@@ -250,10 +266,14 @@ local function fn()
     inst.components.armor:SetKeepOnFinished(true)
     inst.components.armor:SetOnFinished(UpdateBrokenState)
 
-    inst:AddComponent("forgerepairable")
-    inst.components.forgerepairable:SetRepairMaterial("wlom_darkness")
-    inst.components.forgerepairable:SetOnRepaired(OnRepaired)
-    inst.components.forgerepairable:SetRepairable(false)
+    inst:AddComponent("fueled")
+    inst.components.fueled.fueltype = FUELTYPE.WLOM_DARKNESS
+    inst.components.fueled:InitializeFuelLevel(SHIELD_ARMOR)
+    inst.components.fueled.accepting = false
+    inst.components.fueled:SetCanTakeFuelItemFn(function(target)
+        return target.components.armor ~= nil and target.components.armor:GetPercent() < 1
+    end)
+    inst.components.fueled:SetTakeFuelItemFn(OnTakeFuelItem)
 
     inst:ListenForEvent("percentusedchange", UpdateBrokenState)
 

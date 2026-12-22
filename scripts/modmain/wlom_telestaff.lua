@@ -17,25 +17,80 @@ local WLOM_TELESTAFF = {
     -- Coste de cordura al teletransportar siendo Glom (en vez de 50 vanilla)
     TELEPORT_SANITY_COST = 25,
 
-    SHIELD_COST_MULT   = 0.50, -- Reduce un 50% el coste inicial de cordura (10 en vez de 20)
+    -- Compatibilidad directa + mejoras completas para la Barrera Mágica
+    SHIELD_COST_MULT   = 0.50,
     SHIELD_STAFF_DRAIN = 0.05,
-    
-    -- Mejoras aplicadas a la Telekinesis mientras el bastón tiene carga
-    TK_BUFFS = {
-        max_range         = 1.60, -- +60% distancia máxima antes de que se suelte el objetivo
-        drag_range        = 1.60, -- +60% radio al que puedes alejar el objetivo con el cursor
-        lerp_speed        = 1.30, -- +30% velocidad a la que el objetivo sigue al cursor
-        sanity_drain      = 0.50, -- Reduce a la mitad la cordura gastada por segundo al channeling
-        move_penalty_mult = 0.35, -- Reduce un 65% la lentitud al caminar channeling (corres casi normal)
+    SHIELD_BUFFS = {
+        cost_mult     = 0.50, -- Mitad de coste inicial
+        upkeep_mult   = 0.50, -- Mitad de mantenimiento de cordura
+        range_mult    = 1.50, -- +50% alcance de lanzamiento y distancia máxima (leash)
+        hp_mult       = 1.25, -- +25% vida de barrera (500 HP)
+        duration_mult = 1.25, -- +25% duración (37.5s)
+        staff_drain   = 0.05,
     },
 
-    -- Porcentaje de durabilidad del bastón gastado por segundo según el tipo de objetivo
+    -- Mejoras aplicadas a Telekinesis, Exorcización y Ralentización
+    TK_BUFFS = {
+        max_range         = 1.60, -- +60% distancia máxima
+        drag_range        = 1.60, -- +60% radio de arrastre
+        lerp_speed        = 1.30, -- +30% velocidad de seguimiento
+        sanity_drain      = 0.50, -- Mitad de drenaje de cordura
+        move_penalty_mult = 0.35, -- 65% menos penalización de velocidad al canalizar
+        exorcism_dps_mult = 1.35, -- +35% daño al exorcizar sombras/fantasmas
+        slow_speed_mult   = 0.40, -- Ralentiza al 40% (en vez de 55%)
+        slow_vuln_mult    = 1.15, -- +20% daño recibido (en vez de +10%)
+    },
+
+    -- Porcentaje de durabilidad del bastón gastado por segundo al canalizar
     TK_DRAIN = {
-        item      = 0.008, -- ~0.8%/s en objetos ligeros
-        heavy     = 0.015, -- ~1.5%/s en objetos pesados
-        structure = 0.015, -- ~2.5%/s en estructuras
-        mob       = 0.015, -- ~3.0%/s en criaturas
-        boss      = 0.020, -- ~4.0%/s en jefes
+        item      = 0.008,
+        heavy     = 0.015,
+        structure = 0.015,
+        mob       = 0.015,
+        exorcism  = 0.020,
+        slow      = 0.020,
+    },
+
+    -- Mejoras aplicadas a Ataque Mental
+    MENTAL_BUFFS = {
+        cost_mult          = 0.50, -- Mitad de coste (principal y propagados)
+        range_mult         = 1.50, -- +50% alcance
+        spread_radius_mult = 1.40, -- +40% radio de propagación
+        duration_mult      = 1.35, -- +35% duración del pánico
+        staff_drain        = 0.04, -- 4% de carga al lanzar
+    },
+
+    -- Mejoras aplicadas a Deriva
+    DRIFT_BUFFS = {
+        upkeep_mult     = 0.50,  -- Mitad de mantenimiento de cordura
+        radius_mult     = 1.50,  -- +50% radio de atracción
+        pull_speed_mult = 1.40,  -- +40% velocidad al atraer objetos
+        staff_drain     = 0.004, -- ~0.4%/s solo mientras está atrayendo objetos activamente
+    },
+
+    SLOW_BUFFS = {
+        cost_mult     = 0.50, -- Mitad de coste inicial
+        upkeep_mult   = 0.50, -- Mitad de mantenimiento de cordura
+        range_mult    = 1.50, -- +50% alcance y leash
+        duration_mult = 1.35, -- +35% duración
+        speed_mult    = 0.40, -- Ralentiza al 40% (en vez de 55%)
+        vuln_mult     = 1.20, -- +20% de daño recibido (en vez de +10%)
+        staff_drain   = 0.04, -- 4% de carga al lanzar
+    },
+
+    EXORCISM_BUFFS = {
+        cost_mult   = 0.70, -- 
+        radius_mult = 1.40, -- +40% radio de búsqueda
+        damage_mult = 1.25, -- +25% daño (250 HP)
+        stun_mult   = 1.40, -- +40% duración del stun (3.5s)
+        staff_drain = 0.05, -- 5% de carga del bastón
+    },
+
+    PACIFY_BUFFS = {
+        cost_mult     = 0.70, -- 
+        range_mult    = 1.50, -- +50% alcance
+        duration_mult = 1.35, -- +35% duración del sueño
+        staff_drain   = 0.04, -- 4% de carga del bastón
     },
 }
 GLOBAL.WLOM_TELESTAFF = WLOM_TELESTAFF
@@ -84,8 +139,102 @@ end
 
 -- Gancho futuro para el Jardín de Glom:
 -- Cuando el jardín exista, devuelve (x, y, z). Mientras devuelva nil, usa el teletransporte normal.
+-- Registro ligero de árboles de Glom en el servidor (evita escanear GLOBAL.Ents)
+local WLOM_TREES = {}
+local GARDEN_HERE_RADIUS = 12 -- Si ya estás dentro de este radio, ignora ese árbol y busca el siguiente más cercano
+
+AddPrefabPostInit("wlom_tree", function(inst)
+    if not GLOBAL.TheWorld.ismastersim then
+        return
+    end
+
+    WLOM_TREES[inst] = true
+    inst:ListenForEvent("onremove", function()
+        WLOM_TREES[inst] = nil
+    end)
+end)
+
+local function IsTeleportAlly(caster, target)
+    if target == nil or not target:IsValid() then
+        return false
+    end
+    if target == caster or target:HasTag("player") then
+        return true
+    end
+    if target:HasTag("companion") or target:HasTag("shadowminion") then
+        return true
+    end
+    if target.components.follower ~= nil then
+        local leader = target.components.follower:GetLeader()
+        if leader ~= nil and leader:HasTag("player") then
+            return true
+        end
+    end
+    return false
+end
+
+local function HasActiveTelebase(x, y, z)
+    local find_telebase = GLOBAL.rawget(GLOBAL, "FindNearestActiveTelebase")
+    if find_telebase ~= nil then
+        return find_telebase(x, y, z, nil, 1) ~= nil
+    end
+    return false
+end
+
+-- Prioridad: 1) Telebase activa vanilla -> 2) wlom_tree más cercano (saltando el actual si ya estás en uno)
 function WLOM_TELESTAFF.GetGardenDestination(caster, target)
-    return nil
+    if target == nil or not target:IsValid() then
+        return nil
+    end
+
+    local tx, ty, tz = target.Transform:GetWorldPosition()
+
+    -- Si hay un Telelocator Focus activo, dejamos que actúe el destino vanilla
+    if HasActiveTelebase(tx, ty, tz) then
+        return nil
+    end
+
+    local here_sq = GARDEN_HERE_RADIUS * GARDEN_HERE_RADIUS
+    local best_tree = nil
+    local best_dsq = math.huge
+
+    for tree in pairs(WLOM_TREES) do
+        if tree:IsValid()
+            and not tree:IsInLimbo()
+            and not tree:HasTag("burnt")
+            and not tree:HasTag("stump")
+        then
+            local gx, _, gz = tree.Transform:GetWorldPosition()
+            local dx, dz = gx - tx, gz - tz
+            local dsq = dx * dx + dz * dz
+
+            if dsq > here_sq and dsq < best_dsq then
+                best_dsq = dsq
+                best_tree = tree
+            end
+        else
+            WLOM_TREES[tree] = nil
+        end
+    end
+
+    if best_tree == nil then
+        return nil
+    end
+
+    local gx, _, gz = best_tree.Transform:GetWorldPosition()
+    local offset = GLOBAL.FindWalkableOffset(
+        GLOBAL.Vector3(gx, 0, gz),
+        math.random() * 2 * math.pi,
+        2.5,
+        12,
+        true,
+        false
+    )
+
+    if offset ~= nil then
+        return gx + offset.x, 0, gz + offset.z
+    end
+    return gx + 2, 0, gz
 end
 
 -- ===========================================================================
@@ -163,15 +312,30 @@ end)
 -- 3. HOOK DEL TELESTAFF (COSTE DE CORDURA Y DESTINO AL JARDÍN)
 -- ===========================================================================
 local function TeleportToGarden(staff, target, caster, gx, gy, gz)
+    local ox, oy, oz = target.Transform:GetWorldPosition()
+    local puff_out = GLOBAL.SpawnPrefab("sand_puff_large_front")
+    if puff_out ~= nil then
+        puff_out.Transform:SetPosition(ox, oy, oz)
+    end
+
     if target.Physics ~= nil then
         target.Physics:Teleport(gx, gy, gz)
     else
         target.Transform:SetPosition(gx, gy, gz)
     end
 
-    local fx = GLOBAL.SpawnPrefab("sand_puff_large_front")
-    if fx ~= nil then
-        fx.Transform:SetPosition(gx, gy, gz)
+    if target:HasTag("player") then
+        if target.SnapCamera ~= nil then
+            target:SnapCamera()
+        end
+        if target.ScreenFade ~= nil then
+            target:ScreenFade(true, 0.5)
+        end
+    end
+
+    local puff_in = GLOBAL.SpawnPrefab("sand_puff_large_front")
+    if puff_in ~= nil then
+        puff_in.Transform:SetPosition(gx, gy, gz)
     end
 
     if caster.SoundEmitter ~= nil then
@@ -206,7 +370,7 @@ AddPrefabPostInit("telestaff", function(inst)
         local dest_target = target or caster
         local is_glom = caster ~= nil and caster:HasTag("wlom")
 
-        if is_glom and dest_target ~= nil and dest_target:HasTag("player") then
+        if is_glom and IsTeleportAlly(caster, dest_target) then
             local gx, gy, gz = WLOM_TELESTAFF.GetGardenDestination(caster, dest_target)
             if gx ~= nil and gy ~= nil and gz ~= nil then
                 TeleportToGarden(staff, dest_target, caster, gx, gy, gz)

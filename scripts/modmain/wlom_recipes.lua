@@ -45,6 +45,83 @@ local function CopyVanillaRecipeStrings(recipe_name, product_name)
 end
 
 -- ===========================================================================
+-- HELPERS PARA FRUTA Y "CUALQUIER PLUMA"
+-- ===========================================================================
+local FRUIT_ATLAS = "images/inventoryimages/wlom_fruit.xml"
+local FRUIT_IMAGE = "wlom_fruit.tex"
+
+local function FruitIngredient(amount)
+    return Ingredient("wlom_fruit", amount, FRUIT_ATLAS, nil, FRUIT_IMAGE)
+end
+
+local ANY_FEATHER_PREFABS = {
+    "feather_crow",
+    "feather_robin",
+    "feather_robin_winter",
+    "feather_canary",
+    -- Descomenta si también quieres aceptar plumas de jefes:
+    "goose_feather",
+    "malbatross_feather",
+}
+
+STRINGS.NAMES.WLOM_ANY_FEATHER = "Any Feather"
+
+local function HookAnyFeatherHas(self)
+    local old_Has = self.Has
+    self.Has = function(inv, item, amount, checkallcontainers)
+        if item == "wlom_any_feather" then
+            local total = 0
+            for _, prefab in ipairs(ANY_FEATHER_PREFABS) do
+                local _, count = old_Has(inv, prefab, 1, checkallcontainers)
+                total = total + (count or 0)
+            end
+            return total >= amount, total
+        end
+        return old_Has(inv, item, amount, checkallcontainers)
+    end
+end
+
+AddComponentPostInit("inventory", function(self)
+    HookAnyFeatherHas(self)
+
+    local old_GetCraftingIngredient = self.GetCraftingIngredient
+    self.GetCraftingIngredient = function(inv, item, amount)
+        if item == "wlom_any_feather" then
+            local crafting_items = {}
+            local remaining = amount
+            for _, prefab in ipairs(ANY_FEATHER_PREFABS) do
+                if remaining <= 0 then
+                    break
+                end
+                local items = old_GetCraftingIngredient(inv, prefab, remaining)
+                if items ~= nil then
+                    for ent, count in pairs(items) do
+                        crafting_items[ent] = (crafting_items[ent] or 0) + count
+                        remaining = remaining - count
+                    end
+                end
+            end
+            return crafting_items
+        end
+        return old_GetCraftingIngredient(inv, item, amount)
+    end
+end)
+
+AddClassPostConstruct("components/inventory_replica", function(self)
+    HookAnyFeatherHas(self)
+end)
+
+local function AnyFeatherIngredient(amount)
+    return Ingredient(
+        "wlom_any_feather",
+        amount,
+        GLOBAL.GetInventoryItemAtlas("feather_crow.tex"),
+        nil,
+        "feather_crow.tex"
+    )
+end
+
+-- ===========================================================================
 -- REFINADO DE DARKNESS Y GEMAS
 -- ===========================================================================
 -- 1 Gema Morada -> 5 Darkness
@@ -204,4 +281,95 @@ AddRecipe2(
         image = "wlom_shield.tex",
     },
     { "CHARACTER", "ARMOUR", "WEAPONS" }
+)
+
+AddRecipe2(
+    "wlom_tree_seed",
+    {
+        Ingredient("wlom_darkness", 10, "images/inventoryimages/wlom_darkness.xml"),
+        Ingredient("acorn", 1),
+        Ingredient("thulecite_pieces", 4),
+    },
+    GLOBAL.TECH.NONE,
+    {
+        builder_tag = "wlom",
+        atlas = "images/inventoryimages/wlom_tree_seed.xml",
+        image = "wlom_tree_seed.tex",
+    },
+    { "CHARACTER", "GARDENING", "MAGIC" }
+)
+
+-- ===========================================================================
+-- POCIONES DEL JARDÍN DE GLOM
+-- ===========================================================================
+-- Curación 1: 1 wlom_fruit + 2 darkness + 2 glándulas de araña
+AddRecipe2(
+    "wlom_potion_heal",
+    {
+        FruitIngredient(1),
+        DarknessIngredient(2),
+        Ingredient("spidergland", 2),
+    },
+    TECH.WLOM_TREE_ONE,
+    {
+        builder_tag = "wlom",
+        nounlock = true,
+        atlas = "images/inventoryimages/wlom_health1.xml",
+        image = "wlom_health1.tex",
+    },
+    { "CRAFTING_STATION", "CHARACTER", "RESTORATION" }
+)
+
+-- Curación 2: 2 wlom_fruit + 5 darkness + 2 glándulas de araña
+AddRecipe2(
+    "wlom_potion_regen",
+    {
+        FruitIngredient(2),
+        DarknessIngredient(5),
+        Ingredient("spidergland", 2),
+    },
+    TECH.WLOM_TREE_ONE,
+    {
+        builder_tag = "wlom",
+        nounlock = true,
+        atlas = "images/inventoryimages/wlom_health2.xml",
+        image = "wlom_health2.tex",
+    },
+    { "CRAFTING_STATION", "CHARACTER", "RESTORATION" }
+)
+
+-- Velocidad: 1 pluma (cualquiera) + 5 darkness + 2 wlom_fruit
+AddRecipe2(
+    "wlom_potion_speed",
+    {
+        AnyFeatherIngredient(1),
+        DarknessIngredient(5),
+        FruitIngredient(2),
+    },
+    TECH.WLOM_TREE_ONE,
+    {
+        builder_tag = "wlom",
+        nounlock = true,
+        atlas = "images/inventoryimages/wlom_speed.xml",
+        image = "wlom_speed.tex",
+    },
+    { "CRAFTING_STATION", "CHARACTER", "MAGIC" }
+)
+
+-- Visión: 5 darkness + 2 wlom_fruit + 1 carne de monstruo
+AddRecipe2(
+    "wlom_potion_nightvision",
+    {
+        DarknessIngredient(5),
+        FruitIngredient(2),
+        Ingredient("monstermeat", 1),
+    },
+    TECH.WLOM_TREE_ONE,
+    {
+        builder_tag = "wlom",
+        nounlock = true,
+        atlas = "images/inventoryimages/wlom_vision.xml",
+        image = "wlom_vision.tex",
+    },
+    { "CRAFTING_STATION", "CHARACTER", "LIGHT" }
 )

@@ -189,6 +189,67 @@ function M.TryConsumeNearbyGem(inst)
     return false
 end
 
+function M.TryPurifyNearbyFuel(inst)
+    if inst:HasTag("burnt") or inst.components.timer == nil then
+        return false
+    end
+    if inst.components.timer:TimerExists("purify_fuel") then
+        return false
+    end
+
+    local x, y, z = inst.Transform:GetWorldPosition()
+    local ents = TheSim:FindEntities(x, y, z, Config.FUEL_PURIFY_RADIUS, nil, { "INLIMBO", "FX" })
+    for _, ent in ipairs(ents) do
+        if ent.prefab == "nightmarefuel"
+            and ent:IsValid()
+            and ent.components.inventoryitem ~= nil
+            and not ent.components.inventoryitem:IsHeld()
+        then
+            M.SpawnDarkPuff(ent:GetPosition())
+            if ent.components.stackable ~= nil and ent.components.stackable:IsStack() then
+                ent.components.stackable:Get():Remove()
+            else
+                ent:Remove()
+            end
+
+            inst.components.timer:StartTimer("purify_fuel", Config.FUEL_PURIFY_TIME)
+            inst.SoundEmitter:PlaySound("dontstarve/common/nightmareAddFuel")
+            return true
+        end
+    end
+
+    return false
+end
+
+function M.OnPurifyTimerDone(inst, data)
+    if data == nil or data.name ~= "purify_fuel" then
+        return
+    end
+    if inst:HasTag("burnt") or not inst:IsValid() then
+        return
+    end
+
+    local x, y, z = inst.Transform:GetWorldPosition()
+    local count = Config.FUEL_PURIFY_COUNT or 1
+
+    for _ = 1, count do
+        local dist = Config.DARKNESS_SPAWN_MIN_DIST
+            + math.random() * (Config.DARKNESS_SPAWN_MAX_DIST - Config.DARKNESS_SPAWN_MIN_DIST)
+        local offset = FindWalkableOffset(Vector3(x, y, z), math.random() * TWOPI, dist, 8, true, false)
+
+        local sx = offset ~= nil and (x + offset.x) or x
+        local sz = offset ~= nil and (z + offset.z) or z
+
+        local dark = SpawnPrefab("wlom_darkness")
+        if dark ~= nil then
+            dark.Transform:SetPosition(sx, 0, sz)
+            M.SpawnDarkPuff(Vector3(sx, 0, sz))
+        end
+    end
+
+    inst.SoundEmitter:PlaySound("dontstarve/common/nightmareAddFuel")
+end
+
 function M.OnNewDay(inst)
     if inst:HasTag("burnt") or not inst:IsValid() then
         return
@@ -374,7 +435,10 @@ function M.TrySpawnFlower(inst)
     inst.components.timer:StartTimer("flower_spawn_cd", stage.flower_spawn_cd)
 end
 
-function M.InspectTree(inst)
+function M.InspectTree(inst, viewer)
+    if viewer == nil or viewer.prefab ~= "wlom" then
+        return nil
+    end
     if inst:HasTag("burnt") then
         return "BURNT"
     end

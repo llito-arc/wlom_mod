@@ -31,7 +31,7 @@ local function ApplyNightVision(inst)
         return
     end
 
-    if inst._net_nightvision:value() then
+    if inst._net_nightvision:value() and not inst._near_wlom_extranger then
         inst.components.playervision:ForceNightVision(true)
         inst.components.playervision:SetCustomCCTable(GetVisionCCTable())
     else
@@ -75,6 +75,9 @@ function M.CommonPostInit(inst)
     inst._net_nightvision = net_bool(inst.GUID, "wlom.nightvision", "wlom_nightvisiondirty")
     if not TheWorld.ismastersim then
         inst:ListenForEvent("wlom_nightvisiondirty", ApplyNightVision)
+    end
+    if not TheNet:IsDedicated() then
+        inst:ListenForEvent("wlom_extranger_aura", ApplyNightVision)
     end
 end
 

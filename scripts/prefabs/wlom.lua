@@ -16,6 +16,7 @@ TUNING.WLOM_HEALTH = 150
 TUNING.WLOM_HUNGER = 100
 TUNING.WLOM_SANITY = 200
 TUNING.WLOM_WATERPROOFNESS = 0.60 -- 60% de resistencia natural a la humedad
+TUNING.WLOM_HUNGER_RATE = 0.85 -- 15% más lento que Wilson (cámbialo a 0.80 si lo prefieres)
 
 -- Barrera mágica (escudo a aliados y a sí mismo)
 TUNING.WLOM_SHIELD_SANITY_COST = 20         -- Coste inicial al invocar
@@ -35,16 +36,16 @@ TUNING.WLOM_DARKNESS_SPAWN_INTERVAL = 5
 TUNING.WLOM_DARKNESS_MAX_LIGHT      = 0.45
 TUNING.WLOM_DARKNESS_MIN_CHANCE     = 0.05
 TUNING.WLOM_DARKNESS_MAX_CHANCE     = 0.35
-TUNING.WLOM_DARKNESS_MAX_NEARBY     = 5
+TUNING.WLOM_DARKNESS_MAX_NEARBY     = 15
 
 -- Visión nocturna
-TUNING.WLOM_NIGHTVISION_SANITY_THRESHOLD = 0.50 -- Activa con 50% o más de cordura
+TUNING.WLOM_NIGHTVISION_SANITY_THRESHOLD = 0.02 -- Activa con 50% o más de cordura
 TUNING.WLOM_NIGHTVISION_OFF_LIGHT = 0.55        -- Se apaga si hay buena luz (>= 0.55)
 TUNING.WLOM_NIGHTVISION_ON_LIGHT = 0.35         -- Se enciende al entrar en oscuridad (<= 0.35)
 
 -- Sensibilidad a la luz y regeneración en oscuridad (valores por segundo)
-TUNING.WLOM_SUN_SANITY_DRAIN = -3 / 60           -- Drenaje máximo a pleno sol (-3/min)
-TUNING.WLOM_CLOSE_LIGHT_SANITY_DRAIN = -1.5 / 60 -- Drenaje ligero muy cerca de luz de noche/cuevas (-1.5/min)
+TUNING.WLOM_SUN_SANITY_DRAIN = -15 / 60           -- Drenaje máximo a pleno sol (-3/min)
+TUNING.WLOM_CLOSE_LIGHT_SANITY_DRAIN = -6 / 60 -- Drenaje ligero muy cerca de luz de noche/cuevas (-1.5/min)
 TUNING.WLOM_DARKNESS_SANITY_REGEN = 10 / 60      -- Regeneración máxima en oscuridad total (+10/min)
 
 TUNING.WLOM_DARKNESS_THRESHOLD = 0.45            -- Por debajo de esta luz empieza a recuperar cordura
@@ -52,16 +53,36 @@ TUNING.WLOM_CLOSE_LIGHT_THRESHOLD = 0.55         -- Por encima de esta luz (noch
 
 -- Multiplicadores de mitigación diurna (se acumulan entre sí)
 TUNING.WLOM_LIGHT_DUSK_MULT = 0.40               -- Al atardecer (60% menos)
-TUNING.WLOM_LIGHT_SHELTER_MULT = 0.35            -- Bajo árboles o paraguas (65% menos)
 TUNING.WLOM_LIGHT_WEATHER_MULT = 0.50            -- Bajo lluvia o nieve (50% menos)
+
+-- Protección contra el sol (se suman entre sí hasta el 100% = inmunidad total)
+TUNING.WLOM_LIGHT_UMBRELLA_REDUCTION = 0.65 -- Sombrillas, paraguas y Eyebrella (-65%)
+TUNING.WLOM_LIGHT_SUNHAT_REDUCTION   = 0.50 -- Sombreros de sol: Straw Hat, Desert Goggles, etc. (-50%)
+TUNING.WLOM_LIGHT_SHELTER_REDUCTION  = 0.50 -- Bajo árboles / toldos (-50%)
 
 -- Afinidad a las sombras y miedo
 TUNING.WLOM_SHADOW_SPEED_MAX = 1.40              -- Hasta +40% de velocidad en sombras
 TUNING.WLOM_MONSTER_SANITY_MULT = 1.25           -- +25% drenaje de cordura cerca de monstruos
 
--- Telekinesis
-TUNING.WLOM_TK_MIN_SANITY = 20
-TUNING.WLOM_TK_BOSS_SLOW_MULT = 0.55             -- Ralentiza jefes al 55% de su velocidad
+-- Sinergia con Wiltolion
+TUNING.WLOM_WILTOLION_RADIUS        = 16      -- Radio de sinergia
+TUNING.WLOM_WILTOLION_NEG_AURA_MULT = 0.50    -- -50% a todas las auras negativas
+TUNING.WLOM_WILTOLION_SANITY_REGEN  = 8 / 60  -- +8 cordura/min personal cerca de Wiltolion
+
+-- IDs de poderes activos para el menú radial (sincronizados por net_tinybyte)
+TUNING.WLOM_POWERS = {
+    NONE        = 0,
+    TELEKINESIS = 1,
+    SHIELD      = 2,
+    SLOW        = 3,
+    MENTAL      = 4,
+    PACIFY      = 5,
+}
+
+-- Telekinesis, Exorcización y Ralentización canalizada
+TUNING.WLOM_TK_MIN_SANITY   = 20
+TUNING.WLOM_SLOW_SPEED_MULT = 0.55 -- Ralentiza enemigos/jefes al 55% de velocidad
+TUNING.WLOM_SLOW_VULN_MULT  = 1.10 -- +10% de daño recibido mientras está ralentizado
 
 -- Configuración por categoría:
 -- drag_range: radio máximo al que puedes arrastrar el objetivo
@@ -100,15 +121,36 @@ TUNING.WLOM_TK_MODES = {
         move_mult = 0.85,
         hover_y = 1.15,
     },
-    boss = {
-        drag_range = 0,
-        max_range = 11,
-        lerp_speed = 0,
-        sanity_drain = 4,
-        move_mult = 0.65,
-        hover_y = 0,
-    },
 }
+
+-- Exorcización (sombras terrestres perseguidoras contra entidades fantasmales/sombrías)
+TUNING.WLOM_EXORCISM_SANITY_COST   = 25
+TUNING.WLOM_EXORCISM_DARKNESS_COST = 5
+TUNING.WLOM_EXORCISM_MIN_SANITY    = 25
+TUNING.WLOM_EXORCISM_COOLDOWN      = 12
+TUNING.WLOM_EXORCISM_RADIUS        = 16
+TUNING.WLOM_EXORCISM_MAX_TARGETS   = 3
+TUNING.WLOM_EXORCISM_DAMAGE        = 200
+TUNING.WLOM_EXORCISM_STUN_DURATION = 2.5
+TUNING.WLOM_EXORCISM_WAVE_SPEED    = 14
+
+-- Pacificar (dormir a un objetivo y quitarle el aggro)
+TUNING.WLOM_PACIFY_SANITY_COST = 20
+TUNING.WLOM_PACIFY_MIN_SANITY  = 20
+TUNING.WLOM_PACIFY_COOLDOWN    = 10
+TUNING.WLOM_PACIFY_RANGE       = 12
+TUNING.WLOM_PACIFY_DURATION    = 12
+
+-- Ralentización (debuff independiente con leash y mantenimiento)
+TUNING.WLOM_SLOW_SANITY_COST    = 15
+TUNING.WLOM_SLOW_UPKEEP         = 20 / 60 -- -20 cordura/min mientras está activa
+TUNING.WLOM_SLOW_MIN_SANITY_PCT = 0.20
+TUNING.WLOM_SLOW_COOLDOWN       = 8
+TUNING.WLOM_SLOW_DURATION       = 20
+TUNING.WLOM_SLOW_RANGE          = 14
+TUNING.WLOM_SLOW_LEASH_RANGE    = 22
+TUNING.WLOM_SLOW_SPEED_MULT     = 0.55    -- Ralentiza al 55% de velocidad
+TUNING.WLOM_SLOW_VULN_MULT      = 1.10    -- +10% de daño recibido
 
 -- Lista blanca compartida (servidor + cliente) de estructuras movibles
 TUNING.WLOM_MOVABLE_STRUCTURES = {
@@ -146,6 +188,22 @@ TUNING.WLOM_MOVABLE_STRUCTURES = {
     table_winters_feast = true, pighead = true, mermhead = true,
 }
 
+-- Ataque Mental (pánico en cadena)
+TUNING.WLOM_MENTAL_RANGE         = 12
+TUNING.WLOM_MENTAL_SANITY_COST   = 15
+TUNING.WLOM_MENTAL_SPREAD_RADIUS = 7
+TUNING.WLOM_MENTAL_SPREAD_COST   = 5
+TUNING.WLOM_MENTAL_MIN_SANITY    = 20
+TUNING.WLOM_MENTAL_DURATION      = 6
+TUNING.WLOM_MENTAL_COOLDOWN      = 8
+
+-- Deriva (atracción automática de ítems ya presentes en el inventario)
+TUNING.WLOM_DRIFT_RADIUS         = 10
+TUNING.WLOM_DRIFT_PULL_SPEED     = 14
+TUNING.WLOM_DRIFT_PICKUP_DIST    = 1.3
+TUNING.WLOM_DRIFT_UPKEEP         = 10 / 60 -- -10 cordura/min mientras está activa
+TUNING.WLOM_DRIFT_MIN_SANITY_PCT = 0.15    -- Se apaga sola por debajo del 15% de cordura
+
 -- Inventario inicial
 TUNING.GAMEMODE_STARTING_ITEMS.DEFAULT.WLOM = {
     "flint",
@@ -164,42 +222,108 @@ local prefabs = FlattenTree(start_inv, true)
 --                         SECTION 2: CORE PASSIVES
 -- ===========================================================================
 
+local function GetSunProtectionMult(inst)
+    local reduction = 0
+    local inv = inst.components.inventory
+
+    if inv ~= nil then
+        local head = inv:GetEquippedItem(EQUIPSLOTS.HEAD)
+        local hand = inv:GetEquippedItem(EQUIPSLOTS.HANDS)
+
+        -- Ranura de cabeza
+        if head ~= nil then
+            if head:HasTag("umbrella") then
+                reduction = reduction + TUNING.WLOM_LIGHT_UMBRELLA_REDUCTION
+            elseif head.components.insulator ~= nil then
+                local insul, insul_type = head.components.insulator:GetInsulation()
+                if insul > 0 and insul_type == SEASONS.SUMMER then
+                    reduction = reduction + TUNING.WLOM_LIGHT_SUNHAT_REDUCTION
+                end
+            end
+        end
+
+        -- Ranura de mano (paraguas, parasoles, etc.)
+        if hand ~= nil and hand:HasTag("umbrella") then
+            reduction = reduction + TUNING.WLOM_LIGHT_UMBRELLA_REDUCTION
+        end
+    end
+
+    -- Sombra de árboles / toldos
+    if inst.components.sheltered ~= nil and inst.components.sheltered.sheltered then
+        reduction = reduction + TUNING.WLOM_LIGHT_SHELTER_REDUCTION
+    end
+
+    return math.clamp(1 - reduction, 0, 1)
+end
+
 -- [[ 2.1: Afinidad a la oscuridad y sensibilidad a la luz ]]
 local function CustomSanityFn(inst)
     local light = inst.LightWatcher ~= nil and inst.LightWatcher:GetLightValue() or 0
     local in_cave = TheWorld:HasTag("cave")
+    local rate = 0
 
-    -- Noche o Cuevas: regenera en oscuridad, drena ligeramente muy cerca de la luz
+    -- Noche o Cuevas: regenera en oscuridad, drena cerca de fuentes de luz
     if in_cave or TheWorld.state.isnight then
         if light < TUNING.WLOM_DARKNESS_THRESHOLD then
             local darkness = 1 - (light / TUNING.WLOM_DARKNESS_THRESHOLD)
-            return TUNING.WLOM_DARKNESS_SANITY_REGEN * math.clamp(darkness, 0, 1)
+            rate = TUNING.WLOM_DARKNESS_SANITY_REGEN * math.clamp(darkness, 0, 1)
 
         elseif light > TUNING.WLOM_CLOSE_LIGHT_THRESHOLD then
             local intensity = (light - TUNING.WLOM_CLOSE_LIGHT_THRESHOLD) / (1 - TUNING.WLOM_CLOSE_LIGHT_THRESHOLD)
-            return TUNING.WLOM_CLOSE_LIGHT_SANITY_DRAIN * math.clamp(intensity, 0, 1)
+            rate = TUNING.WLOM_CLOSE_LIGHT_SANITY_DRAIN * math.clamp(intensity, 0, 1)
+        end
+    else
+        -- Día o Atardecer en superficie
+        local mult = GetSunProtectionMult(inst)
+
+        if TheWorld.state.isdusk then
+            mult = mult * TUNING.WLOM_LIGHT_DUSK_MULT
         end
 
-        return 0
+        if TheWorld.state.israining or TheWorld.state.issnowing then
+            mult = mult * TUNING.WLOM_LIGHT_WEATHER_MULT
+        end
+
+        local light_factor = math.clamp(light, 0, 1)
+        rate = TUNING.WLOM_SUN_SANITY_DRAIN * mult * light_factor
     end
 
-    -- Día o Atardecer en superficie
-    local mult = 1.0
-
-    if TheWorld.state.isdusk then
-        mult = mult * TUNING.WLOM_LIGHT_DUSK_MULT
+    -- Sinergia con Wiltolion: anula el drenaje por luz y suma regeneración personal
+    if inst._near_wiltolion then
+        return math.max(0, rate) + TUNING.WLOM_WILTOLION_SANITY_REGEN
     end
 
-    if inst.components.sheltered ~= nil and inst.components.sheltered.sheltered then
-        mult = mult * TUNING.WLOM_LIGHT_SHELTER_MULT
+    return rate
+end
+
+local function UpdateWiltolionSynergy(inst)
+    local x, y, z = inst.Transform:GetWorldPosition()
+    local nearby = FindPlayersInRange(x, y, z, TUNING.WLOM_WILTOLION_RADIUS, true)
+    local found = false
+
+    for _, p in ipairs(nearby) do
+        if p ~= inst and p:IsValid() and (p.prefab == "wiltolion" or p:HasTag("wiltolion")) then
+            found = true
+            break
+        end
     end
 
-    if TheWorld.state.israining or TheWorld.state.issnowing then
-        mult = mult * TUNING.WLOM_LIGHT_WEATHER_MULT
+    if inst._near_wiltolion ~= found then
+        inst._near_wiltolion = found
+        if inst.components.sanity ~= nil then
+            if inst.components.sanity.neg_aura_modifiers ~= nil then
+                if found then
+                    inst.components.sanity.neg_aura_modifiers:SetModifier(inst, TUNING.WLOM_WILTOLION_NEG_AURA_MULT, "wiltolion_synergy")
+                else
+                    inst.components.sanity.neg_aura_modifiers:RemoveModifier(inst, "wiltolion_synergy")
+                end
+            else
+                inst.components.sanity.neg_aura_mult = found
+                    and (TUNING.WLOM_MONSTER_SANITY_MULT * TUNING.WLOM_WILTOLION_NEG_AURA_MULT)
+                    or TUNING.WLOM_MONSTER_SANITY_MULT
+            end
+        end
     end
-
-    local light_factor = math.clamp(light, 0, 1)
-    return TUNING.WLOM_SUN_SANITY_DRAIN * mult * light_factor
 end
 
 -- [[ 2.3: Afinidad a las sombras (velocidad escalable en oscuridad) ]]
@@ -220,7 +344,7 @@ local function UpdateShadowAffinity(inst)
             inst.components.locomotor:RemoveExternalSpeedMultiplier(inst, "wlom_shadow_speed")
         end
     end
-
+    UpdateWiltolionSynergy(inst)
     WlomNightVision.Update(inst)
 end
 
@@ -248,12 +372,21 @@ local function StopGlomSystems(inst)
         inst.components.wlom_telekinesis:Stop()
     end
 
+    if inst.components.wlom_powers ~= nil then
+        inst.components.wlom_powers:StopDrift()
+    end
+
     if inst.components.locomotor ~= nil then
         inst.components.locomotor:RemoveExternalSpeedMultiplier(inst, "wlom_shadow_speed")
     end
 
     if inst.components.wlom_darkness_spawner ~= nil then
         inst.components.wlom_darkness_spawner:Stop()
+    end
+
+    inst._near_wiltolion = false
+    if inst.components.sanity ~= nil and inst.components.sanity.neg_aura_modifiers ~= nil then
+        inst.components.sanity.neg_aura_modifiers:RemoveModifier(inst, "wiltolion_synergy")
     end
 
     WlomNightVision.Update(inst)
@@ -291,9 +424,11 @@ local function common_postinit(inst)
     -- Capas visuales extra (aleta trasera + espejo de cabeza UP)
     WlomFins.CommonPostInit(inst)
 
-    -- Red: Telekinesis
+    -- Red: Telekinesis y Menú de Poderes
     inst._net_telekinesis = net_bool(inst.GUID, "wlom.telekinesis", "wlom_tkdirty")
     inst._net_tk_target = net_entity(inst.GUID, "wlom.tk_target", "wlom_tkdirty")
+    inst._net_active_power = net_tinybyte(inst.GUID, "wlom.active_power", "wlom_powerdirty")
+    inst._net_drift_active = net_bool(inst.GUID, "wlom.drift_active", "wlom_powerdirty")
     inst:ListenForEvent("wlom_tkdirty", OnTelekinesisDirty)
 
     if not TheNet:IsDedicated() then
@@ -317,13 +452,19 @@ local function master_postinit(inst)
 
     inst.components.moisture.inherentWaterproofness = TUNING.WLOM_WATERPROOFNESS
     inst.components.combat.damagemultiplier = 1
-    inst.components.hunger.hungerrate = 1 * TUNING.WILSON_HUNGER_RATE
+    inst.components.hunger.hungerrate = TUNING.WLOM_HUNGER_RATE * TUNING.WILSON_HUNGER_RATE
 
     -- Comida favorita
     inst.components.foodaffinity:AddPrefabAffinity("glommerfuel", TUNING.AFFINITY_15_CALORIES_TINY)
 
+    if inst.components.eater ~= nil then
+        local diet = { FOODGROUP.OMNI, FOODTYPE.WLOM_DARKNESS }
+        inst.components.eater:SetDiet(diet, diet)
+    end
+
     -- Componentes propios
     inst:AddComponent("wlom_telekinesis")
+    inst:AddComponent("wlom_powers")
     if inst.components.timer == nil then
         inst:AddComponent("timer")
     end

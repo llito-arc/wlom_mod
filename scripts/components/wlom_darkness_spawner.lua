@@ -2,7 +2,7 @@ local WlomDarknessSpawner = Class(function(self, inst)
     self.inst = inst
     self.task = nil
 
-    self.check_interval = TUNING.WLOM_DARKNESS_SPAWN_INTERVAL or 5
+    self.check_interval = TUNING.WLOM_DARKNESS_SPAWN_INTERVAL or 15
     self.max_light      = TUNING.WLOM_DARKNESS_MAX_LIGHT or 0.45
     self.min_chance     = TUNING.WLOM_DARKNESS_MIN_CHANCE or 0.05 -- Borde de luz
     self.max_chance     = TUNING.WLOM_DARKNESS_MAX_CHANCE or 0.35 -- Oscuridad total

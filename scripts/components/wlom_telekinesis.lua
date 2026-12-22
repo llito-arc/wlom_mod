@@ -2,14 +2,40 @@ local function Lerp(a, b, t)
     return a + (b - a) * t
 end
 
+local function IsPlayerFollower(target)
+    if target.components.follower == nil then
+        return false
+    end
+    local leader = target.components.follower:GetLeader()
+    return leader ~= nil and leader:HasTag("player")
+end
+
+local function IsAllyEntity(target)
+    return target:HasTag("companion")
+        or target:HasTag("shadowminion")
+        or IsPlayerFollower(target)
+end
+
+local function HasAnyTag(target, tags)
+    for _, tag in ipairs(tags) do
+        if target:HasTag(tag) then
+            return true
+        end
+    end
+    return false
+end
+
 local WlomTelekinesis = Class(function(self, inst)
     self.inst = inst
     self.target = nil
-    self.mode = nil -- "item", "heavy", "structure", "mob", "boss"
+    self.mode = nil -- "item", "heavy", "structure", "mob", 
     self.cursor_x = nil
     self.cursor_z = nil
+    self.anchor_x = nil
+    self.anchor_z = nil
     self.task = nil
     self._empowered = false
+    self._prev_mult = nil
 
     self._on_target_invalid = function()
         self:Stop()
@@ -24,8 +50,8 @@ function WlomTelekinesis:GetEmpoweredStaff()
 end
 
 function WlomTelekinesis:GetModeStats(mode, empowered)
-    local base = TUNING.WLOM_TK_MODES[mode]
-    local buffs = empowered and WLOM_TELESTAFF ~= nil and WLOM_TELESTAFF.TK_BUFFS or nil
+    local base = TUNING.WLOM_TK_MODES[mode] or TUNING.WLOM_TK_MODES.item
+    local buffs = (empowered and WLOM_TELESTAFF ~= nil and WLOM_TELESTAFF.TK_BUFFS) or nil
     if buffs == nil then
         return base.max_range, base.drag_range, base.lerp_speed, base.sanity_drain, base.move_mult, base.hover_y
     end
@@ -49,8 +75,8 @@ function WlomTelekinesis:ApplyTargetTint(target, empowered)
         return
     end
     local a = (self._prev_mult ~= nil and self._prev_mult[4]) or 1
+
     if empowered then
-        -- Tinte más vivo cuando está potenciado por el bastón
         target.AnimState:SetMultColour(0.80, 0.45, 1.0, a)
         target.AnimState:SetAddColour(0.35, 0.10, 0.55, 0)
     else
@@ -65,7 +91,11 @@ function WlomTelekinesis:SyncEmpowermentState(empowered)
     end
     self._empowered = empowered
 
-    local _, _, _, _, move_mult = self:GetModeStats(self.mode, empowered)
+    local _, _, _, sanity_drain, move_mult = self:GetModeStats(self.mode, empowered)
+    if self.inst.components.sanity ~= nil and self.inst.components.sanity.externalmodifiers ~= nil then
+        self.inst.components.sanity.externalmodifiers:SetModifier(self.inst, -sanity_drain, "wlom_tk_drain")
+    end
+
     if self.inst.components.locomotor ~= nil then
         if move_mult ~= 1.0 then
             self.inst.components.locomotor:SetExternalSpeedMultiplier(self.inst, "wlom_tk_move", move_mult)
@@ -79,18 +109,14 @@ function WlomTelekinesis:SyncEmpowermentState(empowered)
     end
 end
 
--- Clasifica qué puede hacer Glom con cada entidad
 function WlomTelekinesis:GetTargetMode(target)
     if target == nil or not target:IsValid() or target == self.inst or target:IsInLimbo() then
         return nil
     end
 
-    -- 1. Objetos del suelo (ligeros o pesados: piezas de mármol, cultivos gigantes, etc.)
+    -- 1. Objetos del suelo (ligeros o pesados)
     if target.components.inventoryitem ~= nil then
-        if target:HasTag("heavy") then
-            return "heavy"
-        end
-        return "item"
+        return target:HasTag("heavy") and "heavy" or "item"
     end
 
     -- 2. Estructuras permitidas
@@ -98,22 +124,30 @@ function WlomTelekinesis:GetTargetMode(target)
         return "structure"
     end
 
-    -- 3. Criaturas / Enemigos (evitamos jugadores sin PvP y aliados)
+    -- 3. Aliados (compañeros y seguidores de jugadores; no exige combat)
+    if not target:HasTag("player")
+        and not target:HasTag("wall")
+        and not target:HasTag("epic")
+        and target.components.locomotor ~= nil
+        and IsAllyEntity(target)
+    then
+        if target.components.health ~= nil and target.components.health:IsDead() then
+            return nil
+        end
+        return "mob"
+    end
+
+    -- 5. Enemigos pequeños/medianos (jefes excluidos)
     if target.components.combat ~= nil and target.components.locomotor ~= nil then
         if target:HasTag("player") and not TheNet:GetPVPEnabled() then
             return nil
         end
-        if target:HasTag("companion") or target:HasTag("wall") then
+        if target:HasTag("wall") or target:HasTag("epic") then
             return nil
         end
         if target.components.health ~= nil and target.components.health:IsDead() then
             return nil
         end
-
-        if target:HasTag("epic") then
-            return "boss"
-        end
-
         return "mob"
     end
 
@@ -130,10 +164,6 @@ function WlomTelekinesis:SetCursorPos(x, z)
 end
 
 function WlomTelekinesis:Start(target)
-    if self:IsActive() then
-        self:Stop()
-    end
-
     local mode = self:GetTargetMode(target)
     if mode == nil then
         return false, "CANT_MOVE"
@@ -141,34 +171,37 @@ function WlomTelekinesis:Start(target)
 
     local staff = self:GetEmpoweredStaff()
     local empowered = (staff ~= nil)
-    local max_range, _, _, _, move_mult = self:GetModeStats(mode, empowered)
+    local max_range, _, _, sanity_drain, move_mult, hover_y = self:GetModeStats(mode, empowered)
 
-    -- Comprobar distancia máxima según la categoría del objetivo (y si lleva bastón)
-    local px, py, pz = self.inst.Transform:GetWorldPosition()
-    local tx, ty, tz = target.Transform:GetWorldPosition()
+    local px, _, pz = self.inst.Transform:GetWorldPosition()
+    local tx, _, tz = target.Transform:GetWorldPosition()
     local dist_sq = (tx - px) * (tx - px) + (tz - pz) * (tz - pz)
     if dist_sq > (max_range * max_range) then
         return false, "TOO_FAR"
     end
 
-    if self.inst.components.sanity == nil or self.inst.components.sanity.current < TUNING.WLOM_TK_MIN_SANITY then
+    if self.inst.components.sanity == nil or self.inst.components.sanity.current < (TUNING.WLOM_TK_MIN_SANITY or 20) then
         return false, "NO_SANITY"
+    end
+
+    if self:IsActive() then
+        self:Stop()
     end
 
     self.target = target
     self.mode = mode
     self.cursor_x = tx
     self.cursor_z = tz
+    self.anchor_x = tx
+    self.anchor_z = tz
     self._empowered = empowered
 
-    -- Tinte morado guardando el color original
     if target.AnimState ~= nil then
         local r, g, b, a = target.AnimState:GetMultColour()
         self._prev_mult = { r or 1, g or 1, b or 1, a or 1 }
         self:ApplyTargetTint(target, empowered)
     end
 
-    -- Efectos según el tipo de objetivo
     if mode == "item" or mode == "heavy" then
         if target.Physics ~= nil then
             target.Physics:Stop()
@@ -193,16 +226,6 @@ function WlomTelekinesis:Start(target)
         end
         if target.Physics ~= nil then
             target.Physics:Stop()
-            target.Physics:SetActive(false)
-        end
-
-    elseif mode == "boss" then
-        if target.components.locomotor ~= nil then
-            target.components.locomotor:SetExternalSpeedMultiplier(
-                self.inst,
-                "wlom_telekinesis_slow",
-                TUNING.WLOM_TK_BOSS_SLOW_MULT
-            )
         end
     end
 
@@ -212,6 +235,10 @@ function WlomTelekinesis:Start(target)
 
     if self.inst.components.locomotor ~= nil and move_mult ~= 1.0 then
         self.inst.components.locomotor:SetExternalSpeedMultiplier(self.inst, "wlom_tk_move", move_mult)
+    end
+
+    if self.inst.components.sanity ~= nil and self.inst.components.sanity.externalmodifiers ~= nil then
+        self.inst.components.sanity.externalmodifiers:SetModifier(self.inst, -sanity_drain, "wlom_tk_drain")
     end
 
     if self.inst._net_tk_target ~= nil then
@@ -244,21 +271,20 @@ function WlomTelekinesis:OnUpdate(dt)
         return
     end
 
-    -- Comprobar si sigue potenciado con el Telelocator Staff y drenar carga
     local staff = self:GetEmpoweredStaff()
     local empowered = false
     if staff ~= nil then
-        local drains = WLOM_TELESTAFF ~= nil and WLOM_TELESTAFF.TK_DRAIN or nil
+        local drains = (WLOM_TELESTAFF ~= nil and WLOM_TELESTAFF.TK_DRAIN) or nil
         local drain_rate = (drains ~= nil and drains[self.mode]) or 0.01
         empowered = WLOM_TELESTAFF.DrainForTelekinesis(staff, drain_rate * dt)
     end
     self:SyncEmpowermentState(empowered)
 
-    local max_range, drag_range, lerp_speed, sanity_drain, _, hover_y = self:GetModeStats(self.mode, empowered)
+    local max_range, drag_range, lerp_speed, _, _, hover_y = self:GetModeStats(self.mode, empowered)
 
-    -- Comprobar distancia máxima
-    local px, py, pz = self.inst.Transform:GetWorldPosition()
-    local tx, ty, tz = target.Transform:GetWorldPosition()
+    local px, _, pz = self.inst.Transform:GetWorldPosition()
+    
+    local tx, _, tz = target.Transform:GetWorldPosition()
     local dist_sq = (tx - px) * (tx - px) + (tz - pz) * (tz - pz)
 
     if dist_sq > (max_range * max_range) then
@@ -266,21 +292,17 @@ function WlomTelekinesis:OnUpdate(dt)
         return
     end
 
-    -- Drenaje de cordura
-    if self.inst.components.sanity ~= nil then
-        self.inst.components.sanity:DoDelta(-sanity_drain * dt, true)
-        if self.inst.components.sanity.current <= 0.5 then
-            self:Stop()
-            return
-        end
+    if self.inst.components.sanity ~= nil and self.inst.components.sanity.current <= 0.5 then
+        self:Stop()
+        return
     end
 
     if self.inst.sg ~= nil and self.inst.sg:HasStateTag("wlom_telekinesis") then
         self.inst:ForceFacePoint(tx, 0, tz)
     end
 
-    -- Movimiento hacia el cursor (todos excepto jefes)
-    if self.mode ~= "boss" and self.cursor_x ~= nil and self.cursor_z ~= nil then
+    -- Arrastre hacia el cursor (item, heavy, structure, mob/aliados)
+    if self.cursor_x ~= nil and self.cursor_z ~= nil then
         local dx = self.cursor_x - px
         local dz = self.cursor_z - pz
         local d = math.sqrt(dx * dx + dz * dz)
@@ -320,7 +342,12 @@ function WlomTelekinesis:Stop()
     self.mode = nil
     self.cursor_x = nil
     self.cursor_z = nil
+    self.anchor_x = nil
+    self.anchor_z = nil
     self._empowered = false
+
+    local prev_mult = self._prev_mult
+    self._prev_mult = nil
 
     if target ~= nil and target:IsValid() then
         self.inst:RemoveEventCallback("onremove", self._on_target_invalid, target)
@@ -329,35 +356,28 @@ function WlomTelekinesis:Stop()
 
         if target.AnimState ~= nil then
             target.AnimState:SetAddColour(0, 0, 0, 0)
-            if self._prev_mult ~= nil then
-                target.AnimState:SetMultColour(unpack(self._prev_mult))
+            if prev_mult ~= nil then
+                target.AnimState:SetMultColour(unpack(prev_mult))
             else
                 target.AnimState:SetMultColour(1, 1, 1, 1)
             end
         end
-        self._prev_mult = nil
 
-        if mode == "boss" then
-            if target.components.locomotor ~= nil then
-                target.components.locomotor:RemoveExternalSpeedMultiplier(self.inst, "wlom_telekinesis_slow")
-            end
+        local tx, _, tz = target.Transform:GetWorldPosition()
+        if target.Physics ~= nil then
+            target.Physics:SetActive(true)
+            target.Physics:Teleport(tx, 0, tz)
         else
-            local tx, ty, tz = target.Transform:GetWorldPosition()
-            if target.Physics ~= nil then
-                target.Physics:SetActive(true)
-                target.Physics:Teleport(tx, 0, tz)
-            else
-                target.Transform:SetPosition(tx, 0, tz)
-            end
-
-            if mode == "mob" then
-                target:RestartBrain()
-            end
+            target.Transform:SetPosition(tx, 0, tz)
         end
     end
 
     if self.inst.components.locomotor ~= nil then
         self.inst.components.locomotor:RemoveExternalSpeedMultiplier(self.inst, "wlom_tk_move")
+    end
+
+    if self.inst.components.sanity ~= nil and self.inst.components.sanity.externalmodifiers ~= nil then
+        self.inst.components.sanity.externalmodifiers:RemoveModifier(self.inst, "wlom_tk_drain")
     end
 
     if self.inst._net_tk_target ~= nil then

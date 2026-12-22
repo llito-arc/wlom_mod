@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spriter_data scml_version="1.0" generator="BrashMonkey Spriter" generator_version="r11">
+    <folder id="0" name="potions">
+        <file id="0" name="potions/wlom_health1.png" width="124" height="152" pivot_x="0.5" pivot_y="0.5"/>
+        <file id="1" name="potions/wlom_health2.png" width="188" height="184" pivot_x="0.5" pivot_y="0.5"/>
+        <file id="2" name="potions/wlom_speed.png" width="204" height="204" pivot_x="0.5" pivot_y="0.5"/>
+        <file id="3" name="potions/wlom_vision.png" width="112" height="168" pivot_x="0" pivot_y="1"/>
+    </folder>
+    <entity id="0" name="wlom_potions">
+        <animation id="0" name="health1" length="1000" interval="100">
+            <mainline>
+                <key id="0">
+                    <object_ref id="0" timeline="0" key="0" z_index="0"/>
+                </key>
+            </mainline>
+            <timeline id="0" name="wlom_health1">
+                <key id="0" spin="0">
+                    <object folder="0" file="0" y="49" angle="0"/>
+                </key>
+            </timeline>
+        </animation>
+        <animation id="1" name="speed" length="1000" interval="100">
+            <mainline>
+                <key id="0">
+                    <object_ref id="0" timeline="0" key="0" z_index="0"/>
+                </key>
+            </mainline>
+            <timeline id="0" name="wlom_speed">
+                <key id="0" spin="0">
+                    <object folder="0" file="2" x="10.837911" y="55.804111" scale_x="0.839576" scale_y="0.839576"/>
+                </key>
+            </timeline>
+        </animation>
+        <animation id="2" name="vision" length="1000" interval="100">
+            <mainline>
+                <key id="0">
+                    <object_ref id="0" timeline="0" key="0" z_index="0"/>
+                </key>
+            </mainline>
+            <timeline id="0" name="wlom_vision">
+                <key id="0" spin="0">
+                    <object folder="0" file="3" x="-50.310559" y="146.583851"/>
+                </key>
+            </timeline>
+        </animation>
+        <animation id="3" name="health2" length="1000" interval="100">
+            <mainline>
+                <key id="0">
+                    <object_ref id="0" timeline="0" key="0" z_index="0"/>
+                </key>
+            </mainline>
+            <timeline id="0" name="wlom_health2">
+                <key id="0" spin="0">
+                    <object folder="0" file="1" x="-1" y="64" angle="0"/>
+                </key>
+            </timeline>
+        </animation>
+    </entity>
+</spriter_data>

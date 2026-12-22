@@ -5,9 +5,12 @@
         <file id="1" name="swap_shield/swap_shield-1.png" width="187" height="249" pivot_x="0.399064" pivot_y="0.516616"/>
         <file id="2" name="swap_shield/swap_shield-2.png" width="228" height="225" pivot_x="0.46864" pivot_y="0.520556"/>
         <file id="3" name="swap_shield/swap_shield-3.png" width="228" height="225" pivot_x="0.451754" pivot_y="0.524778"/>
-        <file id="4" name="swap_shield/swap_shield-5.png" width="168" height="254" pivot_x="0.275" pivot_y="0.479601"/>
-        <file id="5" name="swap_shield/swap_shield-8.png" width="236" height="199" pivot_x="0.440148" pivot_y="0.0538945"/>
-        <file id="6" name="swap_shield/swap_shield-9.png" width="168" height="254" pivot_x="0.275" pivot_y="0.479601"/>
+        <file id="4" name="swap_shield/swap_shield-4.png" width="228" height="225" pivot_x="0.451754" pivot_y="0.524778"/>
+        <file id="5" name="swap_shield/swap_shield-5.png" width="168" height="254" pivot_x="0.275" pivot_y="0.479601"/>
+        <file id="6" name="swap_shield/swap_shield-6.png" width="168" height="254" pivot_x="0.275" pivot_y="0.479601"/>
+        <file id="7" name="swap_shield/swap_shield-7.png" width="168" height="254" pivot_x="0.275" pivot_y="0.479601"/>
+        <file id="8" name="swap_shield/swap_shield-8.png" width="236" height="199" pivot_x="0.440148" pivot_y="0.0538945"/>
+        <file id="9" name="swap_shield/swap_shield-9.png" width="168" height="254" pivot_x="0.275" pivot_y="0.479601"/>
     </folder>
     <entity id="0" name="swap_wlom_shield">
         <animation id="0" name="BUILD" length="100" interval="100">
@@ -20,6 +23,9 @@
                     <object_ref id="4" timeline="4" key="0" z_index="4"/>
                     <object_ref id="5" timeline="5" key="0" z_index="5"/>
                     <object_ref id="6" timeline="6" key="0" z_index="6"/>
+                    <object_ref id="7" timeline="7" key="0" z_index="7"/>
+                    <object_ref id="8" timeline="8" key="0" z_index="8"/>
+                    <object_ref id="9" timeline="9" key="0" z_index="9"/>
                 </key>
             </mainline>
             <timeline id="0" name="swap_shield-0">
@@ -42,19 +48,34 @@
                     <object folder="0" file="3" x="0" y="0" angle="0"/>
                 </key>
             </timeline>
-            <timeline id="4" name="swap_shield-5">
+            <timeline id="4" name="swap_shield-4">
                 <key id="0" spin="0">
                     <object folder="0" file="4" x="0" y="0" angle="0"/>
                 </key>
             </timeline>
-            <timeline id="5" name="swap_shield-8">
+            <timeline id="5" name="swap_shield-5">
                 <key id="0" spin="0">
                     <object folder="0" file="5" x="0" y="0" angle="0"/>
                 </key>
             </timeline>
-            <timeline id="6" name="swap_shield-9">
+            <timeline id="6" name="swap_shield-6">
                 <key id="0" spin="0">
                     <object folder="0" file="6" x="0" y="0" angle="0"/>
+                </key>
+            </timeline>
+            <timeline id="7" name="swap_shield-7">
+                <key id="0" spin="0">
+                    <object folder="0" file="7" x="0" y="0" angle="0"/>
+                </key>
+            </timeline>
+            <timeline id="8" name="swap_shield-8">
+                <key id="0" spin="0">
+                    <object folder="0" file="8" x="0" y="0" angle="0"/>
+                </key>
+            </timeline>
+            <timeline id="9" name="swap_shield-9">
+                <key id="0" spin="0">
+                    <object folder="0" file="9" x="0" y="0" angle="0"/>
                 </key>
             </timeline>
         </animation>

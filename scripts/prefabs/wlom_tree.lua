@@ -21,6 +21,7 @@ local Garden  = require("prefabs/wlom_tree/garden")
 local Sapling = require("prefabs/wlom_tree/sapling")
 local NightAura = require("prefabs/wlom_tree/night_aura")
 
+
 local function UpdatePhysicsRadius(inst)
     local stage_id = inst._net_stage_id ~= nil and inst._net_stage_id:value() or Config.STAGES.tall.id
     local stage = Config.STAGE_BY_ID[stage_id] or Config.STAGES.tall
@@ -67,6 +68,10 @@ local function apply_burnt_state(inst)
 
     if inst.components.workable == nil then
         inst:AddComponent("workable")
+    end
+    
+    if inst.components.timer ~= nil then
+        inst.components.timer:StopTimer("purify_fuel")
     end
     inst.components.workable:SetWorkAction(ACTIONS.CHOP)
     inst.components.workable:SetWorkLeft(1)
@@ -182,6 +187,7 @@ local function OnTreeTick(inst)
     Garden.CheckPlayerVisit(inst)
     inst._space_clear = Garden.IsSpaceClear(inst)
     Garden.TryConsumeNearbyGem(inst)
+    Garden.TryPurifyNearbyFuel(inst)
 
     local stage = Garden.GetStageData(inst)
     local is_night_or_cave = TheWorld.state.isnight or TheWorld:HasTag("cave")
@@ -312,7 +318,8 @@ local function make_tree(name, default_stage_name)
 
         inst:AddComponent("lootdropper")
         inst:AddComponent("timer")
-
+        inst:ListenForEvent("timerdone", Garden.OnPurifyTimerDone)
+        
         inst:AddComponent("prototyper")
         inst.components.prototyper.trees = TUNING.PROTOTYPER_TREES.WLOM_TREE
 
