@@ -36,7 +36,46 @@ local function S()
 end
 
 local function PickRandom(tbl)
+    if type(tbl) ~= "table" then
+        return tbl
+    end
     return tbl[math.random(#tbl)]
+end
+
+-- Baraja sin repetir hasta agotar la lista (y evita repetir el último al reiniciar)
+local function PickFromDeck(inst, key, pool)
+    if type(pool) ~= "table" then
+        return pool
+    end
+    if #pool <= 1 then
+        return pool[1]
+    end
+
+    inst._dialogue_decks = inst._dialogue_decks or {}
+    local deck = inst._dialogue_decks[key]
+
+    if deck == nil or #deck == 0 then
+        deck = {}
+        for i = 1, #pool do
+            deck[i] = i
+        end
+        for i = #deck, 2, -1 do
+            local j = math.random(i)
+            deck[i], deck[j] = deck[j], deck[i]
+        end
+
+        -- Evita que la primera carta del nuevo mazo repita la última dicha
+        local last = inst._dialogue_last ~= nil and inst._dialogue_last[key] or nil
+        if last ~= nil and deck[#deck] == last then
+            deck[1], deck[#deck] = deck[#deck], deck[1]
+        end
+        inst._dialogue_decks[key] = deck
+    end
+
+    local idx = table.remove(deck)
+    inst._dialogue_last = inst._dialogue_last or {}
+    inst._dialogue_last[key] = idx
+    return pool[idx]
 end
 
 local function FormatLines(lines, ...)
@@ -115,7 +154,7 @@ local function CalcReadTime(text)
     return math.clamp(2.2 + (#text * 0.055), 3.5, 7.0)
 end
 
-local function SpeakSequence(inst, lines, pause_between, force)
+local function SpeakSequence(inst, lines, pause_between, force, cooldown_after)
     if (inst._vanishing or inst._speaking_seq) and not force then
         return false
     end
@@ -124,6 +163,7 @@ local function SpeakSequence(inst, lines, pause_between, force)
 
     local list = type(lines) == "table" and lines or { lines }
     local pause = pause_between or 1.4
+    local post_cd = cooldown_after ~= nil and cooldown_after or 4.5
     inst._speaking_seq = true
 
     local function SayNext(idx)
@@ -135,6 +175,7 @@ local function SpeakSequence(inst, lines, pause_between, force)
         if text == nil then
             inst._speaking_seq = false
             inst._seq_task = nil
+            inst._next_spontaneous_time = GetTime() + post_cd + math.random() * 2.0
             if CFG.USE_TALK_ANIM and not inst._vanishing then
                 inst.AnimState:PlayAnimation("wlom_extranger_idle", true)
             end
@@ -165,8 +206,8 @@ local function SpeakSequence(inst, lines, pause_between, force)
     return true
 end
 
-local function SpeakRed(inst, text, force)
-    SpeakSequence(inst, text, 0.8, force ~= false)
+local function SpeakRed(inst, text, force, cooldown_after)
+    return SpeakSequence(inst, text, 0.8, force ~= false, cooldown_after)
 end
 
 -- ===========================================================================
@@ -305,8 +346,9 @@ local function RollDarknessLootPool(inst, giver, total_darkness)
         SpeakRed(inst, strings.DARKNESS_REWARD_JACKPOT)
         inst.SoundEmitter:PlaySound("dontstarve/common/together/atrium/repaired")
     else
+        local key = total_darkness >= 10 and "darkness_big" or "darkness_small"
         local pool = total_darkness >= 10 and strings.DARKNESS_REWARD_BIG or strings.DARKNESS_REWARD_SMALL
-        SpeakRed(inst, PickRandom(pool))
+        SpeakRed(inst, PickFromDeck(inst, key, pool))
         inst.SoundEmitter:PlaySound("dontstarve/common/nightmareAddFuel")
     end
 end
@@ -434,8 +476,55 @@ local function FindWiltolion(players_list)
     return nil
 end
 
+local function TryTriggerLightItemDialogue(inst, nearby_players)
+    if inst._speaking_seq or inst._vanishing then
+        return false
+    end
+
+    local now = GetTime()
+    if inst._next_spontaneous_time ~= nil and now < inst._next_spontaneous_time then
+        return false
+    end
+
+    local strings = S()
+    for _, p in ipairs(nearby_players) do
+        if p:IsValid() and p:HasTag("wlom") and p.components.inventory ~= nil then
+            local uid = p.userid or p.GUID
+            local st = inst._light_state[uid]
+            if st == nil then
+                st = { warned = false, dropped = false, repicked = false }
+                inst._light_state[uid] = st
+            end
+
+            local has_light = p.components.inventory:FindItem(DATA.IsLightItem) ~= nil
+
+            if has_light then
+                if not st.warned then
+                    st.warned = true
+                    return SpeakRed(inst, PickFromDeck(inst, "warn_light", strings.WARN_LIGHT_ITEM), false, 3.5)
+                elseif st.dropped and not st.repicked then
+                    st.repicked = true
+                    return SpeakRed(inst, PickFromDeck(inst, "repick_light", strings.LIGHT_PICKED_UP_AGAIN), false, 4.0)
+                end
+            else
+                if st.warned and not st.dropped then
+                    st.dropped = true
+                    return SpeakRed(inst, PickFromDeck(inst, "drop_light", strings.LIGHT_DROPPED), false, 3.5)
+                end
+            end
+        end
+    end
+
+    return false
+end
+
 local function TryTriggerEventDialogue(inst, nearby_players)
     if inst._speaking_seq or inst._vanishing then
+        return false
+    end
+
+    local now = GetTime()
+    if inst._next_spontaneous_time ~= nil and now < inst._next_spontaneous_time then
         return false
     end
 
@@ -453,6 +542,14 @@ local function TryTriggerEventDialogue(inst, nearby_players)
         return false
     end
 
+    -- Pequeña pausa al primer contacto visual para que no suelte texto en el frame 0
+    if inst._first_seen_time == nil then
+        inst._first_seen_time = now
+        return false
+    elseif (now - inst._first_seen_time) < 1.0 then
+        return false
+    end
+
     local events = S().EVENTS
 
     -- 1. Primer encuentro persistente en TheWorld
@@ -462,44 +559,49 @@ local function TryTriggerEventDialogue(inst, nearby_players)
     if not TheWorld._wlom_met_extranger[uid] then
         TheWorld._wlom_met_extranger[uid] = true
         inst._events_seen.first_meet = true
-        return SpeakSequence(inst, events.first_meet, 1.5)
+        return SpeakSequence(inst, events.first_meet, 1.5, false, 4.0)
     elseif not inst._events_seen.first_meet then
         inst._events_seen.first_meet = true
-        return SpeakSequence(inst, events.reunion, 1.2)
+        return SpeakSequence(inst, events.reunion, 1.2, false, 3.5)
     end
 
-    -- 2. Wiltolion presente aquí
+    -- 2. Reacciones a ítems de luz en inventario (sin cortar el saludo ni repetirse)
+    if TryTriggerLightItemDialogue(inst, nearby_players) then
+        return true
+    end
+
+    -- 3. Wiltolion presente aquí
     local wilt_near = FindWiltolion(nearby_players)
     if wilt_near ~= nil and not inst._events_seen.wiltolion_nearby then
         inst._events_seen.wiltolion_nearby = true
         inst._events_seen.wiltolion_in_server = true
         local name = wilt_near:GetDisplayName() or "that sun-beast"
-        return SpeakSequence(inst, FormatLines(events.wiltolion_nearby, name), 1.6)
+        return SpeakSequence(inst, FormatLines(events.wiltolion_nearby, name), 1.6, false, 5.5)
     end
 
-    -- 3. Wlom acompañado en oscuridad total
+    -- 4. Wlom acompañado en oscuridad total
     if has_friend and not inst._events_seen.with_friend then
         inst._events_seen.with_friend = true
-        return SpeakSequence(inst, events.with_friend, 1.5)
+        return SpeakSequence(inst, events.with_friend, 1.5, false, 5.5)
     end
 
-    -- 4. Wiltolion en el servidor (en otro punto del mapa)
+    -- 5. Wiltolion en el servidor (en otro punto del mapa)
     if not inst._events_seen.wiltolion_in_server then
         local wilt_any = FindWiltolion(AllPlayers)
         if wilt_any ~= nil then
             inst._events_seen.wiltolion_in_server = true
             local name = wilt_any:GetDisplayName() or "that sun-beast"
-            return SpeakSequence(inst, FormatLines(events.wiltolion_in_server, name), 1.6)
+            return SpeakSequence(inst, FormatLines(events.wiltolion_in_server, name), 1.6, false, 5.5)
         end
     end
 
-    -- 5. Cordura baja de Wlom (< 25%)
+    -- 6. Cordura baja de Wlom (< 25%)
     if not inst._events_seen.low_sanity
         and wlom.components.sanity ~= nil
         and wlom.components.sanity:GetPercent() < 0.25
     then
         inst._events_seen.low_sanity = true
-        return SpeakSequence(inst, events.low_sanity, 1.4)
+        return SpeakSequence(inst, events.low_sanity, 1.4, false, 5.5)
     end
 
     return false
@@ -578,23 +680,12 @@ local function OnWatchTick(inst)
         return
     end
 
-    -- 3. Revisar luz equipada o en inventario
+    -- 3. Revisar luz activa (si alguien ilumina, desaparece al instante)
     for _, p in ipairs(nearby) do
         if IsActivelyEmittingLight(p) then
             local culprit = (not p:HasTag("wlom")) and p or nil
             Vanish(inst, true, culprit)
             return
-        end
-
-        if p:HasTag("wlom") and p.components.inventory ~= nil then
-            local has_light = p.components.inventory:FindItem(DATA.IsLightItem) ~= nil
-            if has_light and not inst._warned_light then
-                inst._warned_light = true
-                SpeakRed(inst, PickRandom(S().WARN_LIGHT_ITEM))
-            elseif not has_light and inst._warned_light then
-                inst._warned_light = false
-                SpeakRed(inst, PickRandom(S().LIGHT_DROPPED))
-            end
         end
     end
 
@@ -617,10 +708,9 @@ local function OnActivate(inst, doer)
 
     local strings = S()
     if doer ~= nil and doer:HasTag("wlom") then
-        inst._talk_idx = (inst._talk_idx or 0) % #strings.TALK_WLOM + 1
-        SpeakSequence(inst, strings.TALK_WLOM[inst._talk_idx], 1.5)
+        SpeakSequence(inst, PickFromDeck(inst, "talk_wlom", strings.TALK_WLOM), 1.5, false, 4.5)
     else
-        SpeakSequence(inst, PickRandom(strings.TALK_OTHER), 1.0)
+        SpeakSequence(inst, PickFromDeck(inst, "talk_other", strings.TALK_OTHER), 1.0, false, 3.5)
     end
 
     inst:DoTaskInTime(2.0, function()
@@ -630,6 +720,28 @@ local function OnActivate(inst, doer)
     end)
 
     return true
+end
+
+local function HasDoneOnceTrade(giver, prefab)
+    if giver == nil or prefab == nil or TheWorld == nil then
+        return false
+    end
+    local store = TheWorld._wlom_extranger_once
+    if store == nil then
+        return false
+    end
+    local uid = giver.userid or "host"
+    return store[uid] ~= nil and store[uid][prefab] == true
+end
+
+local function MarkOnceTradeDone(giver, prefab)
+    if giver == nil or prefab == nil or TheWorld == nil then
+        return
+    end
+    TheWorld._wlom_extranger_once = TheWorld._wlom_extranger_once or {}
+    local uid = giver.userid or "host"
+    TheWorld._wlom_extranger_once[uid] = TheWorld._wlom_extranger_once[uid] or {}
+    TheWorld._wlom_extranger_once[uid][prefab] = true
 end
 
 local function CanAcceptTrade(inst, item, giver)
@@ -646,7 +758,16 @@ local function CanAcceptTrade(inst, item, giver)
         return true
     end
 
-    return DATA.TRADES[item.prefab] ~= nil
+    local trade = DATA.TRADES[item.prefab]
+    if trade == nil then
+        return false
+    end
+
+    if trade.once_per_player and HasDoneOnceTrade(giver, item.prefab) then
+        return false
+    end
+
+    return true
 end
 
 local function OnTradeAccepted(inst, giver, item)
@@ -677,7 +798,18 @@ local function OnTradeAccepted(inst, giver, item)
         return
     end
 
-    GiveItemStacked(inst, giver, trade.reward, trade.count or 1)
+    if trade.rewards ~= nil then
+        for _, entry in ipairs(trade.rewards) do
+            GiveItemStacked(inst, giver, entry.prefab, entry.count or 1)
+        end
+    elseif trade.reward ~= nil then
+        GiveItemStacked(inst, giver, trade.reward, trade.count or 1)
+    end
+
+    if trade.once_per_player then
+        MarkOnceTradeDone(giver, item.prefab)
+    end
+
     SpeakRed(inst, S().TRADES[item.prefab] or "...")
     inst.SoundEmitter:PlaySound("dontstarve/common/nightmareAddFuel")
 end
@@ -693,7 +825,14 @@ local function OnTradeRefused(inst, giver, item)
                 return
             end
         end
-        SpeakRed(inst, S().TRADE_REFUSE)
+
+        local trade = item ~= nil and DATA.TRADES[item.prefab] or nil
+        if trade ~= nil and trade.once_per_player and HasDoneOnceTrade(giver, item.prefab) then
+            SpeakRed(inst, PickFromDeck(inst, "trade_already", S().TRADE_ALREADY_DONE))
+            return
+        end
+
+        SpeakRed(inst, PickFromDeck(inst, "trade_refuse", S().TRADE_REFUSE))
     end
 end
 
@@ -856,8 +995,26 @@ local function fn()
     end
 
     inst.persists = false
+
+    -- Garantiza que solo exista un wlom_extranger activo a la vez en el mundo
+    if TheWorld._wlom_extranger ~= nil
+        and TheWorld._wlom_extranger:IsValid()
+        and TheWorld._wlom_extranger ~= inst
+    then
+        inst:DoTaskInTime(0, inst.Remove)
+        return inst
+    end
+
+    TheWorld._wlom_extranger = inst
+    inst:ListenForEvent("onremove", function()
+        if TheWorld ~= nil and TheWorld._wlom_extranger == inst then
+            TheWorld._wlom_extranger = nil
+        end
+    end)
+
     inst._warned_darkness = {}
     inst._events_seen = {}
+    inst._light_state = {}
 
     inst:AddComponent("inspectable")
 

@@ -6,6 +6,7 @@ local M = {}
 local SHADOW_ASSETS = {
     Asset("ANIM", "anim/shadow_insanity1_basic.zip"),
     Asset("ANIM", "anim/shadow_insanity2_basic.zip"),
+    Asset("ANIM", "anim/shadow_insanity3_basic.zip"),
 }
 
 -- ==========================================
@@ -25,24 +26,7 @@ function M.UnregisterHumongous(inst)
 end
 
 function M.IsTooCloseToHumongous(inst)
-    if TheWorld._wlom_humongous_trees == nil then
-        return false
-    end
-
-    local min_dist = Config.HUMONGOUS_MIN_DISTANCE or 200
-    local min_dist_sq = min_dist * min_dist
-    local x, _, z = inst.Transform:GetWorldPosition()
-
-    for tree in pairs(TheWorld._wlom_humongous_trees) do
-        if tree:IsValid() and tree ~= inst and not tree:HasTag("burnt") then
-            local tx, _, tz = tree.Transform:GetWorldPosition()
-            local dx, dz = tx - x, tz - z
-            if (dx * dx + dz * dz) < min_dist_sq then
-                return true
-            end
-        end
-    end
-    return false
+    return Garden.IsTooCloseToHumongous(inst)
 end
 
 -- ==========================================
@@ -100,7 +84,7 @@ function M.RelocateNearbyEntities(origin_inst)
 end
 
 -- ==========================================
--- FEEDBACK VISUAL Y AVISOS DE WLOM
+-- FEEDBACK VISUAL, ATMÓSFERA Y AVISOS DE WLOM
 -- ==========================================
 local function SayNearbyWlom(inst, line)
     local x, _, z = inst.Transform:GetWorldPosition()
@@ -112,21 +96,44 @@ local function SayNearbyWlom(inst, line)
     end
 end
 
-local function PlayProgressPulse(inst, line)
+local function IsRitualDarkTime()
+    if TheWorld:HasTag("cave") then
+        return true
+    end
+    return TheWorld.state.isnight and not TheWorld.state.isfullmoon
+end
+
+local function PlayProgressPulse(inst, line, sound)
     local x, y, z = inst.Transform:GetWorldPosition()
     Garden.SpawnDarkPuff(Vector3(x, y + 1.5, z))
-    inst.SoundEmitter:PlaySound("dontstarve/forest/treeGrow")
-    ShakeAllCameras(CAMERASHAKE.FULL, 0.4, 0.025, 0.25, inst, 22)
+    inst.SoundEmitter:PlaySound(sound or "dontstarve/forest/treeGrow")
+    ShakeAllCameras(CAMERASHAKE.FULL, 0.45, 0.025, 0.28, inst, 24)
 
-    inst.AnimState:SetAddColour(0.35, 0.10, 0.55, 0)
-    inst:DoTaskInTime(0.35, function()
+    inst.AnimState:SetAddColour(0.40, 0.10, 0.62, 0)
+    inst:DoTaskInTime(0.4, function()
         if inst:IsValid() and not inst:HasTag("burnt") then
-            inst.AnimState:SetAddColour(0, 0, 0, 0)
+            if inst._ritual_active then
+                inst.AnimState:SetAddColour(0.14, 0.03, 0.24, 0)
+            else
+                inst.AnimState:SetAddColour(0, 0, 0, 0)
+            end
         end
     end)
 
     if line ~= nil then
         SayNearbyWlom(inst, line)
+    end
+end
+
+local function SpawnRitualAmbientFX(inst)
+    local x, _, z = inst.Transform:GetWorldPosition()
+    local angle = math.random() * TWOPI
+    local dist = 1.6 + math.random() * 3.8
+    local fx = SpawnPrefab("statue_transition_2")
+    if fx ~= nil then
+        fx.Transform:SetPosition(x + math.cos(angle) * dist, 0, z + math.sin(angle) * dist)
+        local s = 0.55 + math.random() * 0.35
+        fx.Transform:SetScale(s, s, s)
     end
 end
 
@@ -147,25 +154,27 @@ end
 
 local function CountActiveShadows(inst)
     if inst._ritual_shadows == nil then
-        return 0, 0
+        return 0, 0, 0
     end
-    local total, hunters = 0, 0
+    local total, hunters, heralds = 0, 0, 0
     for shadow in pairs(inst._ritual_shadows) do
-        if shadow:IsValid() then
+        if shadow:IsValid() and not shadow._despawning and not (shadow.components.health ~= nil and shadow.components.health:IsDead()) then
             total = total + 1
             if shadow._variant == "hunter" then
                 hunters = hunters + 1
+            elseif shadow._variant == "herald" then
+                heralds = heralds + 1
             end
         else
             inst._ritual_shadows[shadow] = nil
         end
     end
-    return total, hunters
+    return total, hunters, heralds
 end
 
 -- Escalado por oleadas con pausas de respiro entre cada tanda
 local function GetWaveConfig(progress_pct)
-    if progress_pct >= 0.75 then
+    if progress_pct >= 0.70 then
         return {
             cooldown    = 11,
             stalkers    = 5,
@@ -173,7 +182,7 @@ local function GetWaveConfig(progress_pct)
             max_active  = 14,
             max_hunters = 3,
         }
-    elseif progress_pct >= 0.50 then
+    elseif progress_pct >= 0.35 then
         return {
             cooldown    = 12,
             stalkers    = 4,
@@ -203,8 +212,8 @@ local function SpawnSingleShadow(inst, variant, angle, dist, delay)
         local shadow = SpawnPrefab("wlom_ritual_shadow")
         if shadow ~= nil then
             shadow.Transform:SetPosition(sx, 0, sz)
-            if variant == "hunter" then
-                shadow:SetShadowVariant("hunter")
+            if variant ~= nil and variant ~= "stalker" then
+                shadow:SetShadowVariant(variant)
             end
             shadow:SetRitualTarget(inst)
             inst._ritual_shadows = inst._ritual_shadows or {}
@@ -223,11 +232,10 @@ local function SpawnRitualWave(inst, wave)
     local min_d = Config.RITUAL_SPAWN_DIST_MIN or 24
     local max_d = Config.RITUAL_SPAWN_DIST_MAX or 32
 
-    -- Dos ángulos opuestos (±25° de variación) para forzar movimiento alrededor del claro
+    -- Dos ángulos opuestos para forzar movimiento alrededor del claro
     local angle_a = math.random() * TWOPI
     local angle_b = angle_a + PI + (math.random() - 0.5) * 0.8
 
-    -- Aviso sonoro y temblor leve al arrancar la oleada
     inst.SoundEmitter:PlaySound("dontstarve/sanity/creature2/taunt")
     ShakeAllCameras(CAMERASHAKE.FULL, 0.3, 0.018, 0.2, inst, 26)
 
@@ -251,11 +259,33 @@ local function SpawnRitualWave(inst, wave)
     end
 end
 
+local function SpawnRitualHerald(inst)
+    local min_d = Config.RITUAL_SPAWN_DIST_MIN or 24
+    local max_d = Config.RITUAL_SPAWN_DIST_MAX or 32
+    local angle = math.random() * TWOPI
+    local dist = min_d + math.random() * (max_d - min_d)
+
+    PlayProgressPulse(
+        inst,
+        "A deeper shadow is rising! Don't let it reach the trunk!",
+        "dontstarve/sanity/creature3/taunt"
+    )
+    SpawnSingleShadow(inst, "herald", angle, dist, 0.5)
+end
+
 function M.StopRitual(inst)
     inst._ritual_active = false
     if inst._ritual_task ~= nil then
         inst._ritual_task:Cancel()
         inst._ritual_task = nil
+    end
+    if inst._ritual_fx_task ~= nil then
+        inst._ritual_fx_task:Cancel()
+        inst._ritual_fx_task = nil
+    end
+    if inst:IsValid() and not inst:HasTag("burnt") then
+        inst.AnimState:SetAddColour(0, 0, 0, 0)
+        Garden.UpdateTreeLight(inst)
     end
     ClearRitualShadows(inst)
 end
@@ -270,6 +300,7 @@ function M.FailRitual(inst)
     inst._ritual_progress = 0
     inst._ritual_hp = nil
     inst._ritual_milestone = 0
+    inst._ritual_herald_spawned = false
     inst._ritual_last_regen_cycle = nil
     inst._ritual_failed_cycle = TheWorld.state.cycles
 
@@ -286,6 +317,7 @@ end
 local function PauseRitualAtDawn(inst)
     M.StopRitual(inst)
     Garden.SpawnDarkPuff(inst:GetPosition())
+    SayNearbyWlom(inst, "Dawn is breaking... it'll hold its strength until nightfall.")
 end
 
 function M.DamageRitualTree(inst, amount)
@@ -300,10 +332,14 @@ function M.DamageRitualTree(inst, amount)
     inst.SoundEmitter:PlaySound("dontstarve/wilson/hit_nightmare")
     ShakeAllCameras(CAMERASHAKE.FULL, 0.25, 0.02, 0.2, inst, 18)
 
-    inst.AnimState:SetAddColour(0.45, 0.05, 0.45, 0)
+    inst.AnimState:SetAddColour(0.55, 0.05, 0.50, 0)
     inst:DoTaskInTime(0.18, function()
         if inst:IsValid() and not inst:HasTag("burnt") then
-            inst.AnimState:SetAddColour(0, 0, 0, 0)
+            if inst._ritual_active then
+                inst.AnimState:SetAddColour(0.14, 0.03, 0.24, 0)
+            else
+                inst.AnimState:SetAddColour(0, 0, 0, 0)
+            end
         end
     end)
 
@@ -327,7 +363,7 @@ function M.CanStartRitual(inst)
     if inst:HasTag("burnt") or inst.size ~= "tall" or inst._ritual_active or inst._humongous_unlocked then
         return false
     end
-    if not TheWorld.state.isnight or TheWorld.state.isfullmoon then
+    if not IsRitualDarkTime() then
         return false
     end
     if inst._ritual_failed_cycle == TheWorld.state.cycles then
@@ -354,7 +390,17 @@ local function OnRitualTick(inst)
         return
     end
 
-    if not TheWorld.state.isnight or TheWorld.state.isfullmoon then
+    -- Si aparece un árbol gigante cerca mientras el ritual está activo, se cancela sin penalizar felicidad
+    if M.IsTooCloseToHumongous(inst) then
+        M.StopRitual(inst)
+        inst._ritual_progress = 0
+        inst._ritual_hp = nil
+        inst._ritual_milestone = 0
+        inst._ritual_herald_spawned = false
+        return
+    end
+
+    if not IsRitualDarkTime() then
         PauseRitualAtDawn(inst)
         return
     end
@@ -367,6 +413,7 @@ local function OnRitualTick(inst)
     if inst._ritual_progress >= total_needed then
         M.StopRitual(inst)
         inst._humongous_unlocked = true
+        SayNearbyWlom(inst, "We held them off... it's finally awakening!")
         if inst.EvolveToHumongous ~= nil then
             inst:EvolveToHumongous()
         elseif inst.CheckTreeGrowth ~= nil then
@@ -375,9 +422,13 @@ local function OnRitualTick(inst)
         return
     end
 
-    -- Pulsos de progreso al cruzar 33% y 66%
+    -- Pulsos de progreso al cruzar 33%, 66% y aparición del Heraldo al 75%
     local milestone = inst._ritual_milestone or 0
-    if pct >= 0.66 and milestone < 2 then
+    if pct >= 0.75 and not inst._ritual_herald_spawned then
+        inst._ritual_herald_spawned = true
+        inst._ritual_milestone = math.max(milestone, 2)
+        SpawnRitualHerald(inst)
+    elseif pct >= 0.66 and milestone < 2 then
         inst._ritual_milestone = 2
         PlayProgressPulse(inst, "Almost there! The shadows are getting desperate!")
     elseif pct >= 0.33 and milestone < 1 then
@@ -395,7 +446,7 @@ local function OnRitualTick(inst)
 end
 
 function M.StartRitual(inst)
-    if inst._ritual_active then
+    if inst._ritual_active or M.IsTooCloseToHumongous(inst) then
         return
     end
 
@@ -403,7 +454,6 @@ function M.StartRitual(inst)
     local is_continuing = (inst._ritual_progress or 0) > 0 and inst._ritual_hp ~= nil
 
     if is_continuing then
-        -- Recupera +25% de la vida máxima una sola vez por ciclo al continuar
         if inst._ritual_last_regen_cycle ~= TheWorld.state.cycles then
             local regen = max_hp * (Config.RITUAL_NIGHT_REGEN_PCT or 0.25)
             inst._ritual_hp = math.min(max_hp, inst._ritual_hp + regen)
@@ -412,6 +462,7 @@ function M.StartRitual(inst)
     else
         inst._ritual_hp = max_hp
         inst._ritual_milestone = 0
+        inst._ritual_herald_spawned = false
         inst._ritual_last_regen_cycle = TheWorld.state.cycles
     end
 
@@ -423,10 +474,19 @@ function M.StartRitual(inst)
     inst._ritual_wave_cd = 3 -- Primera oleada a los 3 s
     inst._ritual_shadows = {}
 
+    inst.AnimState:SetAddColour(0.14, 0.03, 0.24, 0)
     Garden.SpawnDarkPuff(inst:GetPosition())
     inst.SoundEmitter:PlaySound("dontstarve/sanity/creature1/taunt")
+    ShakeAllCameras(CAMERASHAKE.FULL, 0.35, 0.02, 0.22, inst, 24)
+
+    if is_continuing then
+        SayNearbyWlom(inst, "Night falls again... the ritual resumes!")
+    else
+        SayNearbyWlom(inst, "The dark is gathering around the roots... I have to defend it!")
+    end
 
     inst._ritual_task = inst:DoPeriodicTask(1, OnRitualTick)
+    inst._ritual_fx_task = inst:DoPeriodicTask(2.5, SpawnRitualAmbientFX)
 end
 
 function M.TryStartRitual(inst)
@@ -439,6 +499,7 @@ function M.OnSave(inst, data)
     data.ritual_progress         = inst._ritual_progress
     data.ritual_hp               = inst._ritual_hp
     data.ritual_milestone        = inst._ritual_milestone
+    data.ritual_herald_spawned   = inst._ritual_herald_spawned
     data.ritual_failed_cycle     = inst._ritual_failed_cycle
     data.ritual_last_regen_cycle = inst._ritual_last_regen_cycle
 end
@@ -450,13 +511,19 @@ function M.OnLoad(inst, data)
     inst._ritual_progress         = data.ritual_progress or 0
     inst._ritual_hp               = data.ritual_hp
     inst._ritual_milestone        = data.ritual_milestone or 0
+    inst._ritual_herald_spawned   = data.ritual_herald_spawned or false
     inst._ritual_failed_cycle     = data.ritual_failed_cycle
     inst._ritual_last_regen_cycle = data.ritual_last_regen_cycle
 end
 
 -- ==========================================
--- PREFAB: SOMBRAS CORPÓREAS DEL RITUAL
+-- PREFAB: SOMBRAS CORPÓREAS DEL RITUAL (estilo nightmarecreature)
 -- ==========================================
+local function CLIENT_HostileToPlayerTest(inst, player)
+    -- Siempre visibles y atacables por jugadores cuerdos (como las sombras de las Ruinas)
+    return true
+end
+
 local function CancelShadowTasks(inst)
     if inst._ai_task ~= nil then
         inst._ai_task:Cancel()
@@ -470,6 +537,15 @@ local function CancelShadowTasks(inst)
         inst._hitstun_task:Cancel()
         inst._hitstun_task = nil
     end
+    inst._attacking = false
+end
+
+local function StopShadowMovement(inst)
+    if inst.components.locomotor ~= nil then
+        inst.components.locomotor:Stop()
+    elseif inst.Physics ~= nil then
+        inst.Physics:Stop()
+    end
 end
 
 local function shadow_despawn(inst)
@@ -478,56 +554,85 @@ local function shadow_despawn(inst)
     end
     inst._despawning = true
     CancelShadowTasks(inst)
-    if inst.Physics ~= nil then
-        inst.Physics:Stop()
-    end
+    StopShadowMovement(inst)
 
     inst:AddTag("NOCLICK")
+    inst:AddTag("notarget")
     inst.AnimState:PlayAnimation("disappear", false)
     inst:ListenForEvent("animover", inst.Remove)
     inst:DoTaskInTime(1.5, inst.Remove)
 end
 
+-- Las Acechadoras telegrafían brevemente antes de detonar contra el árbol (permite cortarlas)
 local function shadow_explode_on_tree(inst, tree)
-    if inst._despawning then
-        return
-    end
-    inst._despawning = true
-    CancelShadowTasks(inst)
-    if inst.Physics ~= nil then
-        inst.Physics:Stop()
-    end
-
-    inst:AddTag("NOCLICK")
-    inst.AnimState:PlayAnimation("atk", false)
-    M.DamageRitualTree(tree, inst._tree_damage or Config.RITUAL_SHADOW_DAMAGE or 15)
-    inst:ListenForEvent("animover", inst.Remove)
-    inst:DoTaskInTime(1.5, inst.Remove)
-end
-
--- Ataque con telegraph (kiteable) de la Cazadora hacia un jugador
-local function shadow_hunter_attack(inst, target)
-    if inst._attacking or inst._despawning then
+    if inst._despawning or inst._attacking then
         return
     end
     inst._attacking = true
-    inst.Physics:Stop()
+    StopShadowMovement(inst)
 
-    local tx, _, tz = target.Transform:GetWorldPosition()
+    local tx, _, tz = tree.Transform:GetWorldPosition()
     inst:ForceFacePoint(tx, 0, tz)
     inst.AnimState:PlayAnimation("atk_pre", false)
-    inst.SoundEmitter:PlaySound("dontstarve/sanity/creature2/attack_grunt")
+    inst.SoundEmitter:PlaySound("dontstarve/sanity/" .. (inst._sound_prefix or "creature1") .. "/attack_grunt")
 
-    -- Fase 1: Telegraph (0.45 s para que el jugador pueda esquivar)
     inst._attack_task = inst:DoTaskInTime(0.45, function()
         if not inst:IsValid() or inst._despawning or inst.components.health:IsDead() then
             return
         end
+        -- Si fue stuneada (ej. Exorcización) durante la carga, cancela la detonación
+        if inst._wlom_stun_task ~= nil then
+            inst._attacking = false
+            inst._attack_task = nil
+            return
+        end
+
+        inst._despawning = true
+        CancelShadowTasks(inst)
+        StopShadowMovement(inst)
+
+        inst:AddTag("NOCLICK")
+        inst:AddTag("notarget")
+        inst.AnimState:PlayAnimation("atk", false)
+        if tree:IsValid() then
+            M.DamageRitualTree(tree, inst._tree_damage or Config.RITUAL_SHADOW_DAMAGE or 15)
+        end
+        inst:ListenForEvent("animover", inst.Remove)
+        inst:DoTaskInTime(1.5, inst.Remove)
+    end)
+end
+
+-- Ataque telegrafiado (kiteable) de Cazadora y Heraldo hacia jugadores
+local function shadow_melee_attack(inst, target)
+    if inst._attacking or inst._despawning then
+        return
+    end
+    inst._attacking = true
+    StopShadowMovement(inst)
+
+    local tx, _, tz = target.Transform:GetWorldPosition()
+    inst:ForceFacePoint(tx, 0, tz)
+    inst.AnimState:PlayAnimation("atk_pre", false)
+    local snd = inst._sound_prefix or "creature2"
+    inst.SoundEmitter:PlaySound("dontstarve/sanity/" .. snd .. "/attack_grunt")
+
+    local windup = inst._variant == "herald" and 0.60 or 0.45
+    local reach = inst._variant == "herald" and 3.8 or 3.2
+    local recover = inst._variant == "herald" and 0.85 or 0.65
+
+    inst._attack_task = inst:DoTaskInTime(windup, function()
+        if not inst:IsValid() or inst._despawning or inst.components.health:IsDead() then
+            return
+        end
+        if inst._wlom_stun_task ~= nil then
+            inst._attacking = false
+            inst._attack_task = nil
+            return
+        end
 
         inst.AnimState:PlayAnimation("atk", false)
-        inst.SoundEmitter:PlaySound("dontstarve/sanity/creature2/attack")
+        inst.SoundEmitter:PlaySound("dontstarve/sanity/" .. snd .. "/attack")
 
-        -- Fase 2: Impacto (0.15 s después de lanzar el golpe)
         inst._attack_task = inst:DoTaskInTime(0.15, function()
             if not inst:IsValid() or inst._despawning or inst.components.health:IsDead() then
                 return
@@ -538,14 +643,13 @@ local function shadow_hunter_attack(inst, target)
                 and target.components.health ~= nil
                 and not target.components.health:IsDead()
                 and target.components.combat ~= nil
-                and inst:GetDistanceSqToInst(target) <= (3.2 * 3.2)
+                and inst:GetDistanceSqToInst(target) <= (reach * reach)
             then
-                local dmg = Config.RITUAL_HUNTER_PLAYER_DMG or 25
+                local dmg = inst._player_damage or Config.RITUAL_HUNTER_PLAYER_DMG or 25
                 target.components.combat:GetAttacked(inst, dmg)
             end
 
-            -- Fase 3: Recuperación tras atacar (ventana para contraatacar)
-            inst._attack_task = inst:DoTaskInTime(0.65, function()
+            inst._attack_task = inst:DoTaskInTime(recover, function()
                 if inst:IsValid() then
                     inst._attacking = false
                     inst._attack_task = nil
@@ -584,8 +688,27 @@ local function FindHunterTarget(inst, tree)
     return closest
 end
 
+local function SyncShadowCombatTarget(inst, target)
+    if inst.replica ~= nil and inst.replica.combat ~= nil then
+        local valid = (target ~= nil and target:IsValid()) and target or inst._target_tree
+        if valid ~= nil and valid:IsValid() then
+            inst.replica.combat:SetTarget(valid)
+        end
+    end
+end
+
 local function shadow_ai_tick(inst)
     if inst._despawning or inst._attacking or inst._hitstunned or inst.components.health:IsDead() then
+        return
+    end
+
+    -- Respeta el stun de Exorcización (wlom_powers)
+    if inst._wlom_stun_task ~= nil then
+        StopShadowMovement(inst)
+        SyncShadowCombatTarget(inst, inst._target_tree)
+        if not inst.AnimState:IsCurrentAnimation("idle_loop") then
+            inst.AnimState:PlayAnimation("idle_loop", true)
+        end
         return
     end
 
@@ -595,19 +718,21 @@ local function shadow_ai_tick(inst)
         return
     end
 
-    -- Comportamiento de Cazadora: persigue y ataca al jugador; si no hay nadie, va al árbol
-    if inst._variant == "hunter" then
+    -- Cazadora y Heraldo: persiguen al jugador; si no hay nadie, atacan al árbol
+    if inst._variant == "hunter" or inst._variant == "herald" then
         local player = FindHunterTarget(inst, tree)
         if player ~= nil then
+            SyncShadowCombatTarget(inst, player)
+            local atk_dist = inst._variant == "herald" and 3.0 or 2.5
             local dist_sq = inst:GetDistanceSqToInst(player)
-            if dist_sq <= (2.5 * 2.5) then
-                shadow_hunter_attack(inst, player)
+            if dist_sq <= (atk_dist * atk_dist) then
+                shadow_melee_attack(inst, player)
                 return
             end
 
             local px, _, pz = player.Transform:GetWorldPosition()
             inst:ForceFacePoint(px, 0, pz)
-            inst.Physics:SetMotorVel(inst._move_speed or Config.RITUAL_HUNTER_SPEED or 4.2, 0, 0)
+            inst.components.locomotor:WalkForward()
             if not inst.AnimState:IsCurrentAnimation("walk_loop") then
                 inst.AnimState:PlayAnimation("walk_loop", true)
             end
@@ -615,15 +740,17 @@ local function shadow_ai_tick(inst)
         end
     end
 
-    -- Comportamiento de Acechadora (o Cazadora si el jugador ignora el ritual): directo al árbol
+    -- Acechadora (o Cazadora/Heraldo sin jugadores defendiendo): directo al árbol
+    SyncShadowCombatTarget(inst, tree)
     local tx, _, tz = tree.Transform:GetWorldPosition()
-    if inst:GetDistanceSqToInst(tree) <= (2.3 * 2.3) then
+    local tree_reach = inst._variant == "herald" and 2.9 or 2.3
+    if inst:GetDistanceSqToInst(tree) <= (tree_reach * tree_reach) then
         shadow_explode_on_tree(inst, tree)
         return
     end
 
     inst:ForceFacePoint(tx, 0, tz)
-    inst.Physics:SetMotorVel(inst._move_speed or Config.RITUAL_SHADOW_SPEED or 3.1, 0, 0)
+    inst.components.locomotor:WalkForward()
     if not inst.AnimState:IsCurrentAnimation("walk_loop") then
         inst.AnimState:PlayAnimation("walk_loop", true)
     end
@@ -635,20 +762,21 @@ local function shadow_on_attacked(inst, data)
 
     inst.AnimState:SetAddColour(0.6, 0.2, 0.8, 0)
     inst:DoTaskInTime(0.12, function()
-        if inst:IsValid() then
+        if inst:IsValid() and inst._wlom_stun_task == nil then
             inst.AnimState:SetAddColour(0, 0, 0, 0)
         end
     end)
 
-    -- Si un jugador golpea a una Cazadora, cambia el foco a ese atacante
-    if inst._variant == "hunter" and data ~= nil and data.attacker ~= nil and data.attacker:HasTag("player") then
+    if (inst._variant == "hunter" or inst._variant == "herald")
+        and data ~= nil and data.attacker ~= nil and data.attacker:HasTag("player")
+    then
         inst._player_target = data.attacker
     end
 
-    -- Breve frenazo al recibir un golpe (si no está en medio de un ataque)
-    if not inst._attacking and not inst._despawning then
+    -- Breve frenazo al recibir un golpe (si no está en medio de un ataque; el Heraldo es más resistente)
+    if not inst._attacking and not inst._despawning and inst._variant ~= "herald" then
         inst._hitstunned = true
-        inst.Physics:Stop()
+        StopShadowMovement(inst)
         if inst._hitstun_task ~= nil then
             inst._hitstun_task:Cancel()
         end
@@ -661,14 +789,52 @@ local function shadow_on_attacked(inst, data)
     end
 end
 
-local function shadow_on_death(inst)
+local function shadow_on_death(inst, data)
     CancelShadowTasks(inst)
-    if inst.Physics ~= nil then
-        inst.Physics:Stop()
+    StopShadowMovement(inst)
+
+    inst:AddTag("NOCLICK")
+    inst:AddTag("notarget")
+
+    if inst._target_tree ~= nil and inst._target_tree._ritual_shadows ~= nil then
+        inst._target_tree._ritual_shadows[inst] = nil
     end
+
+    -- Recompensa de cordura al atacante (como las criaturas de pesadilla vanilla)
+    local killer = data ~= nil and data.afflicter or nil
+    if killer ~= nil and killer:IsValid() and killer.components.sanity ~= nil and inst._sanity_reward ~= nil then
+        killer.components.sanity:DoDelta(inst._sanity_reward)
+    end
+
+    -- Botín ocasional de Darkness / Nightmare Fuel y empujón de progreso si cae el Heraldo
+    local pos = inst:GetPosition()
+    if inst._variant == "herald" then
+        for _ = 1, 2 do
+            local drop = SpawnPrefab("wlom_darkness")
+            if drop ~= nil then
+                drop.Transform:SetPosition(pos.x + (math.random() - 0.5) * 1.5, 0, pos.z + (math.random() - 0.5) * 1.5)
+            end
+        end
+        local tree = inst._target_tree
+        if tree ~= nil and tree:IsValid() and tree._ritual_active then
+            tree._ritual_progress = (tree._ritual_progress or 0) + 15
+            PlayProgressPulse(tree, "The deep shadow broke apart! The tree is surging!")
+        end
+    elseif inst._variant == "hunter" and math.random() < 0.35 then
+        local drop = SpawnPrefab("nightmarefuel")
+        if drop ~= nil then
+            drop.Transform:SetPosition(pos.x, 0, pos.z)
+        end
+    elseif math.random() < 0.12 then
+        local drop = SpawnPrefab("nightmarefuel")
+        if drop ~= nil then
+            drop.Transform:SetPosition(pos.x, 0, pos.z)
+        end
+    end
+
     local snd = inst._sound_prefix or "creature1"
     inst.SoundEmitter:PlaySound("dontstarve/sanity/" .. snd .. "/die")
-    Garden.SpawnDarkPuff(inst:GetPosition())
+    Garden.SpawnDarkPuff(pos)
     inst.AnimState:PlayAnimation("disappear", false)
     inst:ListenForEvent("animover", inst.Remove)
     inst:DoTaskInTime(1.5, inst.Remove)
@@ -676,20 +842,50 @@ end
 
 local function shadow_set_variant(inst, variant)
     if variant == "hunter" then
-        inst._variant      = "hunter"
-        inst._sound_prefix = "creature2"
-        inst._move_speed   = Config.RITUAL_HUNTER_SPEED or 4.2
-        inst._tree_damage  = Config.RITUAL_HUNTER_TREE_DMG or 30
+        inst._variant       = "hunter"
+        inst._sound_prefix  = "creature2"
+        inst._move_speed    = Config.RITUAL_HUNTER_SPEED or 4.2
+        inst._player_damage = Config.RITUAL_HUNTER_PLAYER_DMG or 25
+        inst._tree_damage   = Config.RITUAL_HUNTER_TREE_DMG or 30
+        inst._sanity_reward = 10
 
         inst.AnimState:SetBank("shadowcreature2")
         inst.AnimState:SetBuild("shadow_insanity2_basic")
         inst.AnimState:PlayAnimation("appear", false)
         inst.AnimState:PushAnimation("idle_loop", true)
-        inst.AnimState:SetMultColour(0.45, 0.15, 0.75, 0.95)
+        inst.AnimState:SetMultColour(0.45, 0.15, 0.75, 0.90)
         inst.Transform:SetScale(1.15, 1.15, 1.15)
 
+        inst.components.locomotor.walkspeed = inst._move_speed
+        inst.components.locomotor.runspeed  = inst._move_speed
         inst.components.health:SetMaxHealth(Config.RITUAL_HUNTER_HP or 200)
-        inst.components.combat:SetDefaultDamage(Config.RITUAL_HUNTER_PLAYER_DMG or 25)
+        inst.components.combat:SetDefaultDamage(inst._player_damage)
+
+    elseif variant == "herald" then
+        inst._variant       = "herald"
+        inst._sound_prefix  = "creature3"
+        inst._move_speed    = Config.RITUAL_HERALD_SPEED or 2.8
+        inst._player_damage = Config.RITUAL_HERALD_PLAYER_DMG or 40
+        inst._tree_damage   = Config.RITUAL_HERALD_TREE_DMG or 45
+        inst._sanity_reward = 25
+
+        inst.AnimState:SetBank("shadowcreature3")
+        inst.AnimState:SetBuild("shadow_insanity3_basic")
+        inst.AnimState:HideSymbol("red")
+        inst.AnimState:PlayAnimation("appear", false)
+        inst.AnimState:PushAnimation("idle_loop", true)
+        inst.AnimState:SetMultColour(0.32, 0.08, 0.58, 0.95)
+        inst.Transform:SetScale(1.25, 1.25, 1.25)
+
+        inst.components.locomotor.walkspeed = inst._move_speed
+        inst.components.locomotor.runspeed  = inst._move_speed
+        inst.components.health:SetMaxHealth(Config.RITUAL_HERALD_HP or 420)
+        inst.components.combat:SetDefaultDamage(inst._player_damage)
+
+        if inst.components.sanityaura == nil then
+            inst:AddComponent("sanityaura")
+        end
+        inst.components.sanityaura.aura = -TUNING.SANITYAURA_MED
     end
 end
 
@@ -701,20 +897,32 @@ local function shadow_fn()
     inst.entity:AddSoundEmitter()
     inst.entity:AddNetwork()
 
-    MakeGhostPhysics(inst, 1, 0.5)
     inst.Transform:SetFourFaced()
+
+    -- Físicas idénticas a nightmarecreature.lua (no se apilan en un mismo punto y atraviesan obstáculos)
+    MakeCharacterPhysics(inst, 10, 1.0)
+    RemovePhysicsColliders(inst)
+    inst.Physics:SetCollisionGroup(COLLISION.SANITY)
+    inst.Physics:CollidesWith(COLLISION.SANITY)
 
     inst.AnimState:SetBank("shadowcreature1")
     inst.AnimState:SetBuild("shadow_insanity1_basic")
     inst.AnimState:PlayAnimation("appear", false)
     inst.AnimState:PushAnimation("idle_loop", true)
-    inst.AnimState:SetMultColour(0.75, 0.45, 0.95, 0.85)
+    inst.AnimState:SetMultColour(0.75, 0.45, 0.95, 0.80)
+    inst.AnimState:UsePointFiltering(true)
 
-    -- Sin "shadow" ni "shadowcreature" para que jugadores cuerdos puedan golpearlas
+    -- Tags oficiales de nightmarecreature.lua (atacables por cuerdos + sinergias de sombras/exorcismo)
+    inst:AddTag("nightmarecreature")
+    inst:AddTag("gestaltnoloot")
     inst:AddTag("monster")
     inst:AddTag("hostile")
+    inst:AddTag("shadow")
+    inst:AddTag("notraptrigger")
     inst:AddTag("shadow_aligned")
     inst:AddTag("wlom_ritual_shadow")
+
+    inst.HostileToPlayerTest = CLIENT_HostileToPlayerTest
 
     inst.entity:SetPristine()
 
@@ -722,19 +930,35 @@ local function shadow_fn()
         return inst
     end
 
-    inst.persists      = false
-    inst._variant      = "stalker"
-    inst._sound_prefix = "creature1"
-    inst._move_speed   = Config.RITUAL_SHADOW_SPEED or 3.1
-    inst._tree_damage  = Config.RITUAL_SHADOW_DAMAGE or 15
+    inst.persists       = false
+    inst._variant       = "stalker"
+    inst._sound_prefix  = "creature1"
+    inst._move_speed    = Config.RITUAL_SHADOW_SPEED or 3.1
+    inst._player_damage = Config.RITUAL_SHADOW_DAMAGE or 15
+    inst._tree_damage   = Config.RITUAL_SHADOW_DAMAGE or 15
+    inst._sanity_reward = 5
 
     inst:AddComponent("inspectable")
+
+    inst:AddComponent("locomotor")
+    inst.components.locomotor:SetTriggersCreep(false)
+    inst.components.locomotor.pathcaps = { ignorecreep = true }
+    inst.components.locomotor.walkspeed = inst._move_speed
+    inst.components.locomotor.runspeed  = inst._move_speed
 
     inst:AddComponent("health")
     inst.components.health:SetMaxHealth(Config.RITUAL_SHADOW_HP or 75)
 
     inst:AddComponent("combat")
-    inst.components.combat:SetDefaultDamage(Config.RITUAL_SHADOW_DAMAGE or 15)
+    inst.components.combat:SetDefaultDamage(inst._player_damage)
+
+    -- Evita que DropTarget() (ej. stun de Exorcización) deje replica.combat._target en nil,
+    -- lo que haría que combat_replica:CanBeAttacked bloquee a jugadores cuerdos
+    local old_DropTarget = inst.components.combat.DropTarget
+    inst.components.combat.DropTarget = function(self, hasnexttarget)
+        old_DropTarget(self, hasnexttarget)
+        SyncShadowCombatTarget(inst, inst._target_tree)
+    end
 
     inst:ListenForEvent("attacked", shadow_on_attacked)
     inst:ListenForEvent("death", shadow_on_death)
@@ -743,6 +967,7 @@ local function shadow_fn()
     inst.DespawnRitualShadow = shadow_despawn
     inst.SetRitualTarget = function(self, tree)
         self._target_tree = tree
+        SyncShadowCombatTarget(self, tree)
         if self._ai_task ~= nil then
             self._ai_task:Cancel()
         end

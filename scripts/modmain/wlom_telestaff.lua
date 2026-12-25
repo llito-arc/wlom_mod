@@ -17,6 +17,9 @@ local WLOM_TELESTAFF = {
     -- Coste de cordura al teletransportar siendo Glom (en vez de 50 vanilla)
     TELEPORT_SANITY_COST = 25,
 
+    -- Velocidad extra al llevar el bastón en mano siendo Glom (+15%, como un palo de andar menor)
+    WALK_SPEED_MULT = 1.15,
+
     -- Compatibilidad directa + mejoras completas para la Barrera Mágica
     SHIELD_COST_MULT   = 0.50,
     SHIELD_STAFF_DRAIN = 0.05,
@@ -359,6 +362,34 @@ end
 AddPrefabPostInit("telestaff", function(inst)
     if not GLOBAL.TheWorld.ismastersim then
         return
+    end
+
+    -- Afinidad de velocidad (+15% al llevarlo en mano siendo Wlom)
+    if inst.components.equippable ~= nil then
+        local old_onequip = inst.components.equippable.onequipfn
+        local old_onunequip = inst.components.equippable.onunequipfn
+
+        inst.components.equippable:SetOnEquip(function(item, owner, ...)
+            if old_onequip ~= nil then
+                old_onequip(item, owner, ...)
+            end
+            if owner ~= nil and owner:HasTag("wlom") and owner.components.locomotor ~= nil then
+                owner.components.locomotor:SetExternalSpeedMultiplier(
+                    item,
+                    "wlom_telestaff_speed",
+                    WLOM_TELESTAFF.WALK_SPEED_MULT
+                )
+            end
+        end)
+
+        inst.components.equippable:SetOnUnequip(function(item, owner, ...)
+            if owner ~= nil and owner.components.locomotor ~= nil then
+                owner.components.locomotor:RemoveExternalSpeedMultiplier(item, "wlom_telestaff_speed")
+            end
+            if old_onunequip ~= nil then
+                old_onunequip(item, owner, ...)
+            end
+        end)
     end
 
     if inst.components.spellcaster == nil then

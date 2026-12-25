@@ -42,9 +42,28 @@ DATA.CONFIG = {
     PANIC_DURATION         = 6,
 
     -- Spawner en cuevas
-    SPAWN_INTERVAL         = 20,    -- Segundos entre comprobaciones
-    SPAWN_CHANCE           = 0.002, -- 0.5% cada minuto si se cumplen las condiciones
-    SPAWN_DARK_RADIUS      = 10,    -- Sin fuentes/plantas de luz en este radio
+    SPAWN_INTERVAL            = 20,    -- Segundos entre comprobaciones (3 veces/min)
+    SPAWN_CHANCE              = 0.002, -- Probabilidad base por tick (0.2%)
+    SPAWN_MAX_CHANCE          = 0.025, -- Tope máximo por tick (2.5% -> ~7.5%/min)
+    SPAWN_PLAYER_LIGHT_THRESH = 0.25,  -- Luz máxima sobre Wlom para contar como oscuridad
+    SPAWN_DARK_RADIUS         = 10,    -- Sin fuentes/plantas de luz en este radio
+    SPAWN_ALONE_RADIUS        = 30,    -- Radio para considerar si Wlom está solo
+    SPAWN_COOLDOWN            = 480 * 1.5, -- 1.5 días de DST tras un encuentro
+
+    -- Multiplicadores de probabilidad
+    SPAWN_HAS_LIGHT_MULT        = 0.35, -- Lleva ítems de luz en inventario (aunque apagados)
+    SPAWN_NO_LIGHT_MULT         = 1.60, -- Sin ningún ítem de luz en inventario
+    SPAWN_ALONE_MULT            = 1.50, -- Completamente solo
+    SPAWN_GROUP_MULT            = 0.20, -- Con otros jugadores cerca
+    SPAWN_DARK_STREAK_MAX       = 480,  -- Segundos en oscuridad para alcanzar el boost máximo (8 min)
+    SPAWN_DARK_STREAK_MAX_MULT  = 2.00, -- Multiplicador máximo por tiempo consecutivo en sombras
+    SPAWN_NIGHTMARE_WILD_MULT   = 1.50, -- Fase de pesadilla "wild" en cuevas
+    SPAWN_NIGHTMARE_TRANS_MULT  = 1.20, -- Fases "warn" o "dawn"
+    SPAWN_DARKNESS_LURE_COUNT   = 10,   -- Cantidad de wlom_darkness que actúa como señuelo
+    SPAWN_DARKNESS_LURE_MULT    = 1.25, -- Boost por llevar suficiente Darkness o Telestaff equipado
+    SPAWN_NO_STRUCTURE_RADIUS   = 24,   -- Radio libre de estructuras (lejos de bases)
+    SPAWN_NO_STRUCTURE_MULT     = 1.25, -- Boost por estar lejos de estructuras
+    SPAWN_FIRST_MEET_MULT       = 1.25, -- Pequeño empujón si aún no lo ha conocido nunca
 
     -- Música propia (cambia nil por tu evento FMOD cuando compiles el .fsb)
     MUSIC_EVENT            = nil,
@@ -109,52 +128,126 @@ DATA.TRADES = {
     batwing          = { reward = "purplegem",        count = 1 },
     slurper_pelt     = { reward = "armorslurper",     count = 1 },
     guano            = { reward = "nightmarefuel",    count = 2 },
+
+    -- Trueques curiosos adicionales
+    ash                 = { reward = "nightmarefuel",  count = 1 },
+    butter              = { reward = "royal_jelly",    count = 2 },
+    nightmare_timepiece = { reward = "thulecite",      count = 3 },
+    slurtleslime        = { reward = "fossil_piece",   count = 1 },
+    dreadstone          = { reward = "voidcloth",      count = 2 },
+    voidcloth           = { reward = "horrorfuel",     count = 3 },
+
+    -- Trueques secretos (pon once_per_player = true en los que quieras limitar a 1 vez por jugador)
+    wlom_shield = {
+        once_per_player = false,
+        rewards = {
+            { prefab = "armorskeleton", count = 1 },
+            { prefab = "skeletonhat",   count = 1 },
+        },
+    },
+    wlom_tree_seed = {
+        once_per_player = false,
+        rewards = {
+            { prefab = "opalpreciousgem", count = 1 },
+            { prefab = "greenamulet",     count = 1 },
+        },
+    },
+    wlom_ribbon = {
+        once_per_player = false,
+        reward = "voidcloth_umbrella",
+        count = 1,
+    },
+    wlom_corbat = {
+        once_per_player = false,
+        reward = "krampus_sack",
+        count = 1,
+    },
+    telestaff = {
+        once_per_player = false,
+        rewards = {
+            { prefab = "orangestaff",      count = 1 },
+            { prefab = "voidcloth_scythe", count = 1 },
+        },
+    },
+    wlom_potion_nightvision = {
+        once_per_player = false,
+        rewards = {
+            { prefab = "dreadstonehat", count = 1 },
+            { prefab = "horrorfuel",    count = 4 },
+        },
+    },
+    glommerwings = {
+        once_per_player = false,
+        reward = "eyeturret_item",
+        count = 1,
+    },
+    reviver = {
+        once_per_player = false,
+        rewards = {
+            { prefab = "shadowheart", count = 1 },
+            { prefab = "horrorfuel",  count = 3 },
+        },
+    },
+    deerclops_eyeball = {
+        once_per_player = false,
+        reward = "eyeturret_item",
+        count = 1,
+    },
 }
 
 -- ===========================================================================
 -- LOOT POOL DE DARKNESS (gasta el total del stack hasta quedar exactamente en 0)
 -- ===========================================================================
 DATA.DARKNESS_LOOT_POOL = {
-    -- TIER JACKPOT (coste 15-20)
+    -- TIER JACKPOT (coste 15-25)
     { prefab = "krampus_sack",      count = 1, cost = 25, weight = 1,  jackpot = true }, -- Saco de Krampus (ultracodiciado)
+    { prefab = "eyeturret_item",    count = 1, cost = 25, weight = 1,  jackpot = true }, -- Houndius Shootius
     { prefab = "skeletonhat",       count = 1, cost = 20, weight = 2,  jackpot = true }, -- Bone Helm
     { prefab = "armorskeleton",     count = 1, cost = 20, weight = 2,  jackpot = true }, -- Bone Armor
+    { prefab = "hivehat",           count = 1, cost = 18, weight = 2,  jackpot = true }, -- Bee Queen Crown
     { prefab = "shadow_battleaxe",  count = 1, cost = 18, weight = 3,  jackpot = true }, -- Shadow Maul
     { prefab = "thurible",          count = 1, cost = 16, weight = 3,  jackpot = true }, -- Shadow Thurible
+    { prefab = "cane",              count = 1, cost = 16, weight = 3,  jackpot = true }, -- Walking Cane
     { prefab = "voidcloth_scythe",  count = 1, cost = 20, weight = 3,  jackpot = true },
     { prefab = "armor_voidcloth",   count = 1, cost = 18, weight = 3,  jackpot = true },
     { prefab = "voidclothhat",      count = 1, cost = 18, weight = 3,  jackpot = true },
     { prefab = "opalpreciousgem",   count = 1, cost = 16, weight = 4,  jackpot = true },
     { prefab = "shadowheart",       count = 1, cost = 15, weight = 4,  jackpot = true },
+    { prefab = "panflute",          count = 1, cost = 15, weight = 4,  jackpot = true },
     { prefab = "minotaurhorn",      count = 1, cost = 15, weight = 5,  jackpot = true },
     { prefab = "deerclops_eyeball", count = 1, cost = 15, weight = 4,  jackpot = true },
 
     -- TIER ALTO (coste 10-12)
     { prefab = "armordreadstone",   count = 1, cost = 12, weight = 6  },
+    { prefab = "voidcloth_umbrella",count = 1, cost = 12, weight = 5  },
     { prefab = "greenamulet",       count = 1, cost = 12, weight = 5  },
     { prefab = "dreadstonehat",     count = 1, cost = 12, weight = 6  },
     { prefab = "multitool_axe_pickaxe", count = 1, cost = 10, weight = 6  },
     { prefab = "greenstaff",        count = 1, cost = 10, weight = 6  },
     { prefab = "orangestaff",       count = 1, cost = 10, weight = 6  },
     { prefab = "yellowstaff",       count = 1, cost = 10, weight = 5  },
+    { prefab = "telestaff",         count = 1, cost = 10, weight = 5  },
     { prefab = "ruinshat",          count = 1, cost = 10, weight = 7  },
     { prefab = "armorruins",        count = 1, cost = 10, weight = 7  },
     { prefab = "ruins_bat",         count = 1, cost = 10, weight = 7  },
     { prefab = "shroom_skin",       count = 1, cost = 10, weight = 5  },
     { prefab = "dragon_scales",     count = 1, cost = 10, weight = 5  },
 
-    -- TIER MEDIO-ALTO (coste 6)
+    -- TIER MEDIO-ALTO (coste 6-8)
+    { prefab = "purpleamulet",      count = 1, cost = 8,  weight = 6  },
+    { prefab = "walrus_tusk",       count = 1, cost = 8,  weight = 6  },
+    { prefab = "nightmare_timepiece", count = 1, cost = 6, weight = 7 },
     { prefab = "voidcloth",         count = 2, cost = 6,  weight = 10 },
     { prefab = "greengem",          count = 1, cost = 6,  weight = 11 },
     { prefab = "yellowgem",         count = 1, cost = 6,  weight = 11 },
     { prefab = "orangegem",         count = 1, cost = 6,  weight = 11 },
-    { prefab = "walrus_tusk",       count = 1, cost = 8,  weight = 6  },
     { prefab = "mandrake",          count = 1, cost = 6,  weight = 5  },
 
     -- TIER MEDIO (coste 4)
     { prefab = "thulecite",         count = 3, cost = 4,  weight = 15 },
     { prefab = "dreadstone",        count = 3, cost = 4,  weight = 14 },
     { prefab = "horrorfuel",        count = 3, cost = 4,  weight = 14 },
+    { prefab = "fossil_piece",      count = 2, cost = 4,  weight = 12 },
 
     -- TIER ESTÁNDAR (coste 3)
     { prefab = "purplegem",         count = 2, cost = 3,  weight = 15 },

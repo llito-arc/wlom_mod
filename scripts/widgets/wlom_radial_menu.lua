@@ -58,6 +58,14 @@ local WlomBadgeButton = Class(Widget, function(self, data, on_click, on_hover)
     self.icon = self.anim_root:AddChild(Image(atlas, data.icon))
     self.icon:SetScale(0.55, 0.55, 0.55)
 
+    self.cd_text = self.anim_root:AddChild(Text(NUMBERFONT, 44, ""))
+    self.cd_text:SetPosition(0, 2, 0)
+    self.cd_text:SetColour(0.95, 0.90, 1.0, 1)
+    self.cd_text:Hide()
+
+    self._cooldown = 0
+    self._empowered = false
+
     self:SetClickable(true)
 end)
 
@@ -65,7 +73,7 @@ function WlomBadgeButton:OnGainFocus()
     WlomBadgeButton._base.OnGainFocus(self)
     self.anim_root:SetScale(HOVER_SCALE, HOVER_SCALE, HOVER_SCALE)
     if self.onhover ~= nil then
-        self.onhover(true, self.data.name)
+        self.onhover(true, self)
     end
 end
 
@@ -73,7 +81,7 @@ function WlomBadgeButton:OnLoseFocus()
     WlomBadgeButton._base.OnLoseFocus(self)
     self.anim_root:SetScale(BADGE_SCALE, BADGE_SCALE, BADGE_SCALE)
     if self.onhover ~= nil then
-        self.onhover(false, "")
+        self.onhover(false, nil)
     end
 end
 
@@ -94,7 +102,43 @@ function WlomBadgeButton:OnControl(control, down)
 end
 
 function WlomBadgeButton:SetBadgeColor(r, g, b)
-    self.backing:GetAnimState():SetMultColour(r, g, b, 1)
+    if self._cooldown > 0 then
+        self.backing:GetAnimState():SetMultColour(r * 0.45, g * 0.45, b * 0.45, 1)
+    else
+        self.backing:GetAnimState():SetMultColour(r, g, b, 1)
+    end
+end
+
+function WlomBadgeButton:SetCooldown(secs)
+    secs = secs or 0
+    if self._cooldown == secs then
+        return false
+    end
+    self._cooldown = secs
+    if secs > 0 then
+        self.cd_text:SetString(tostring(secs))
+        self.cd_text:Show()
+        self.icon:SetTint(0.38, 0.38, 0.44, 0.65)
+    else
+        self.cd_text:Hide()
+        self.icon:SetTint(1, 1, 1, 1)
+    end
+    return true
+end
+
+function WlomBadgeButton:SetEmpowered(empowered)
+    empowered = empowered == true
+    if self._empowered == empowered then
+        return
+    end
+    self._empowered = empowered
+    if empowered then
+        self.circleframe:GetAnimState():SetMultColour(0.95, 0.72, 1.0, 1)
+        self.circleframe:GetAnimState():SetAddColour(0.28, 0.10, 0.40, 0)
+    else
+        self.circleframe:GetAnimState():SetMultColour(1, 1, 1, 1)
+        self.circleframe:GetAnimState():SetAddColour(0, 0, 0, 0)
+    end
 end
 
 --------------------------------------------------------------------------
@@ -201,11 +245,40 @@ local WlomRadialMenu = Class(Widget, function(self, owner)
     self.hover_text:SetColour(unpack(COLOR_TEXT_MAIN))
     self.hover_text:Hide()
 
-    local function OnButtonHover(is_hovering, label)
-        if not self.dragging and is_hovering and label ~= nil and label ~= "" then
-            self.hover_text:SetString(label)
+    self._hovered_btn = nil
+    self._empowered = false
+
+    local function UpdateHoverLabel()
+        if self.dragging or self._hovered_btn == nil then
+            self.hover_text:Hide()
+            return
+        end
+
+        if type(self._hovered_btn) == "string" then
+            self.hover_text:SetString(self._hovered_btn)
             self.hover_text:Show()
+            return
+        end
+
+        local btn = self._hovered_btn
+        local label = btn.data.name
+        if btn._cooldown > 0 then
+            label = string.format("%s (%ds)", label, btn._cooldown)
+        elseif self._empowered then
+            label = label .. " (Empowered)"
+        end
+        self.hover_text:SetString(label)
+        self.hover_text:Show()
+    end
+
+    self._update_hover_label = UpdateHoverLabel
+
+    local function OnButtonHover(is_hovering, target)
+        if not self.dragging and is_hovering and target ~= nil then
+            self._hovered_btn = target
+            UpdateHoverLabel()
         else
+            self._hovered_btn = nil
             self.hover_text:Hide()
         end
     end
@@ -233,11 +306,11 @@ local WlomRadialMenu = Class(Widget, function(self, owner)
 
     local buttons_data = {
         { id = "telekinesis", power_id = POWERS.TELEKINESIS, name = "Telekinesis",   icon = "purplegem.tex",     type = "mode" },
-        { id = "shield",      power_id = POWERS.SHIELD,      name = "Shadow Shield", icon = "ruinshat.tex",      type = "mode" },
-        { id = "slow",        power_id = POWERS.SLOW,        name = "Slow",          icon = "bluegem.tex",       type = "mode" },
-        { id = "mental",      power_id = POWERS.MENTAL,      name = "Mental Attack", icon = "nightmarefuel.tex", type = "mode" },
-        { id = "pacify",      power_id = POWERS.PACIFY,      name = "Pacify",        icon = "panflute.tex",      type = "mode" },
-        { id = "exorcism",    name = "Exorcism",                                      icon = "purpleamulet.tex",  type = "action" },
+        { id = "shield",      power_id = POWERS.SHIELD,      name = "Shadow Shield", icon = "ruinshat.tex",      type = "mode",   cd_net = "_net_cd_shield" },
+        { id = "slow",        power_id = POWERS.SLOW,        name = "Slow",          icon = "bluegem.tex",       type = "mode",   cd_net = "_net_cd_slow" },
+        { id = "mental",      power_id = POWERS.MENTAL,      name = "Mental Attack", icon = "nightmarefuel.tex", type = "mode",   cd_net = "_net_cd_mental" },
+        { id = "pacify",      power_id = POWERS.PACIFY,      name = "Pacify",        icon = "panflute.tex",      type = "mode",   cd_net = "_net_cd_pacify" },
+        { id = "exorcism",    name = "Exorcism",                                      icon = "purpleamulet.tex",  type = "action", cd_net = "_net_cd_exorcism" },
         { id = "drift",       name = "Drift",                                         icon = "orangegem.tex",     type = "toggle" },
     }
 
@@ -295,9 +368,62 @@ local WlomRadialMenu = Class(Widget, function(self, owner)
         self.owner:ListenForEvent("wlom_powerdirty", self._on_power_dirty)
     end
 
+    self._status_task = self.inst:DoPeriodicTask(0.2, function()
+        self:UpdatePowerStatus()
+    end)
+
     self:UpdateAllBadgeColors()
+    self:UpdatePowerStatus()
     self:LoadSavedPosition()
 end)
+
+function WlomRadialMenu:IsEmpowered()
+    if self.owner == nil or not self.owner:IsValid() or self.owner.replica == nil or self.owner.replica.inventory == nil then
+        return false
+    end
+    local hand = self.owner.replica.inventory:GetEquippedItem(EQUIPSLOTS.HANDS)
+    return hand ~= nil and hand.prefab == "telestaff"
+end
+
+function WlomRadialMenu:UpdatePowerStatus()
+    if self.owner == nil or not self.owner:IsValid() then
+        return
+    end
+
+    local empowered = self:IsEmpowered()
+    local changed = (self._empowered ~= empowered)
+    self._empowered = empowered
+
+    if self.drag_handle ~= nil and self.drag_handle.circleframe ~= nil then
+        if empowered then
+            self.drag_handle.circleframe:GetAnimState():SetMultColour(0.95, 0.72, 1.0, 1)
+            self.drag_handle.circleframe:GetAnimState():SetAddColour(0.28, 0.10, 0.40, 0)
+        else
+            self.drag_handle.circleframe:GetAnimState():SetMultColour(1, 1, 1, 1)
+            self.drag_handle.circleframe:GetAnimState():SetAddColour(0, 0, 0, 0)
+        end
+    end
+
+    local any_cd_changed = false
+    for _, btn in ipairs(self.buttons) do
+        btn:SetEmpowered(empowered)
+        if btn.data.cd_net ~= nil then
+            local netvar = self.owner[btn.data.cd_net]
+            local secs = (netvar ~= nil and netvar:value()) or 0
+            if btn:SetCooldown(secs) then
+                any_cd_changed = true
+            end
+        end
+    end
+
+    if any_cd_changed then
+        self:UpdateAllBadgeColors()
+    end
+
+    if (changed or any_cd_changed) and self._update_hover_label ~= nil then
+        self._update_hover_label()
+    end
+end
 
 function WlomRadialMenu:ClampToScreen(x, y)
     local sw, sh = TheSim:GetScreenSize()
@@ -404,6 +530,10 @@ function WlomRadialMenu:UpdateAllBadgeColors()
 end
 
 function WlomRadialMenu:OnRemove()
+    if self._status_task ~= nil then
+        self._status_task:Cancel()
+        self._status_task = nil
+    end
     if self._move_handler ~= nil then
         self._move_handler:Remove()
         self._move_handler = nil

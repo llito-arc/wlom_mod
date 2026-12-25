@@ -57,6 +57,8 @@ for _, event in ipairs(WLOM_SOUND_EVENTS) do
     RemapSoundEvent("dontstarve/characters/wlom/" .. event, "glomvoice/glomevent/" .. event)
 end
 
+GLOBAL.TUNING.WLOM_RITUAL_MODE = GetModConfigData("ritual_mode") or "normal"
+
 modimport("scripts/modmain/wlom_strings.lua")
 modimport("scripts/modmain/wlom_actions.lua")
 modimport("scripts/modmain/wlom_telestaff.lua")
@@ -69,13 +71,16 @@ GLOBAL.FUELTYPE.WLOM_DARKNESS = "WLOM_DARKNESS"
 GLOBAL.FOODTYPE.WLOM_DARKNESS = "WLOM_DARKNESS"
 AddIngredientValues({"wlom_fruit"}, { fruit = 1.5, sweetener = 1, magic = 1 }, false)
 
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_ribbon.xml"), "wlom_ribbon.tex")
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_darkness.xml"), "wlom_darkness.tex")
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_corbat.xml"), "wlom_corbat.tex")
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_health1.xml"), "wlom_health1.tex")
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_health2.xml"), "wlom_health2.tex")
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_vision.xml"),  "wlom_vision.tex")
-RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_speed.xml"),   "wlom_speed.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_ribbon.xml"),    "wlom_ribbon.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_darkness.xml"),  "wlom_darkness.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_corbat.xml"),    "wlom_corbat.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_fruit.xml"),     "wlom_fruit.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_shield.xml"),    "wlom_shield.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_tree_seed.xml"), "wlom_tree_seed.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_health1.xml"),   "wlom_health1.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_health2.xml"),   "wlom_health2.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_vision.xml"),    "wlom_vision.tex")
+RegisterInventoryItemAtlas(GLOBAL.resolvefilepath("images/inventoryimages/wlom_speed.xml"),     "wlom_speed.tex")
 -- ==========================================
 -- 2. CHARACTER SETUP
 -- ==========================================

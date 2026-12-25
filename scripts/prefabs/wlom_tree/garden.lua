@@ -435,29 +435,6 @@ function M.TrySpawnFlower(inst)
     inst.components.timer:StartTimer("flower_spawn_cd", stage.flower_spawn_cd)
 end
 
-function M.CanEvolveToHumongous(inst)
-    if not Config.HUMONGOUS_REQUIREMENT_ENABLED then
-        return true
-    end
-
-    -- [FUTURO] Aquí añadiremos la condición real (ítem, ritual, fase lunar, contador, etc.)
-    return inst._humongous_unlocked == true
-end
-
-function M.UnlockHumongousEvolution(inst)
-    if inst:HasTag("burnt") or not inst:IsValid() then
-        return false
-    end
-
-    inst._humongous_unlocked = true
-    M.SpawnDarkPuff(inst:GetPosition())
-
-    if inst.CheckTreeGrowth ~= nil then
-        inst:CheckTreeGrowth()
-    end
-    return true
-end
-
 function M.IsTooCloseToHumongous(inst)
     if TheWorld._wlom_humongous_trees == nil then
         return false
@@ -468,7 +445,9 @@ function M.IsTooCloseToHumongous(inst)
     local x, _, z = inst.Transform:GetWorldPosition()
 
     for tree in pairs(TheWorld._wlom_humongous_trees) do
-        if tree:IsValid() and tree ~= inst and not tree:HasTag("burnt") then
+        if not tree:IsValid() then
+            TheWorld._wlom_humongous_trees[tree] = nil
+        elseif tree ~= inst and not tree:HasTag("burnt") then
             local tx, _, tz = tree.Transform:GetWorldPosition()
             local dx, dz = tx - x, tz - z
             if (dx * dx + dz * dz) < min_dist_sq then
@@ -477,6 +456,31 @@ function M.IsTooCloseToHumongous(inst)
         end
     end
     return false
+end
+
+function M.CanEvolveToHumongous(inst)
+    if M.IsTooCloseToHumongous(inst) then
+        return false
+    end
+    if not Config.HUMONGOUS_REQUIREMENT_ENABLED then
+        return true
+    end
+
+    return inst._humongous_unlocked == true
+end
+
+function M.UnlockHumongousEvolution(inst)
+    if inst:HasTag("burnt") or not inst:IsValid() or M.IsTooCloseToHumongous(inst) then
+        return false
+    end
+
+    inst._humongous_unlocked = true
+    M.SpawnDarkPuff(inst:GetPosition())
+
+    if inst.CheckTreeGrowth ~= nil then
+        inst:CheckTreeGrowth()
+    end
+    return true
 end
 
 function M.InspectTree(inst, viewer)
@@ -499,13 +503,13 @@ function M.InspectTree(inst, viewer)
         local is_mature = (inst._night_progress or 0) >= (stage.night_time or 0)
         local is_happy = M.GetHappiness(inst) >= Config.HAPPINESS_MAX
 
+        if is_mature and is_happy and M.IsTooCloseToHumongous(inst) then
+            return "TOO_CLOSE_GIANT"
+        end
         if (inst._ritual_progress or 0) > 0 then
             return "RITUAL_PROGRESS"
         end
         if is_mature and is_happy then
-            if M.IsTooCloseToHumongous(inst) then
-                return "TOO_CLOSE_GIANT"
-            end
             return "RITUAL_READY"
         end
     end

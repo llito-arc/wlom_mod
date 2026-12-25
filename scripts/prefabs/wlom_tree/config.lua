@@ -99,6 +99,32 @@ M.RITUAL_HUNTER_SPEED        = 4.2
 M.RITUAL_HUNTER_PLAYER_DMG   = 25                         -- Daño físico al jugador (bloqueable con armadura)
 M.RITUAL_HUNTER_TREE_DMG     = 30                         -- Daño al árbol si no hay jugadores defendiendo
 
+-- Heraldo del Abismo (mini-jefe único en el tramo final del ritual)
+M.RITUAL_HERALD_HP           = 420
+M.RITUAL_HERALD_SPEED        = 2.8
+M.RITUAL_HERALD_PLAYER_DMG   = 40
+M.RITUAL_HERALD_TREE_DMG     = 45
+
+-- Ajuste de dificultad del ritual desde modinfo.lua (ritual_mode)
+local ritual_mode = TUNING.WLOM_RITUAL_MODE or "normal"
+if ritual_mode == "disabled" then
+    M.HUMONGOUS_REQUIREMENT_ENABLED = false
+elseif ritual_mode == "easy" then
+    M.RITUAL_TOTAL_TIME          = math.floor(M.RITUAL_TOTAL_TIME * 0.70)
+    M.RITUAL_SHADOW_HP           = math.floor(M.RITUAL_SHADOW_HP * 0.75)
+    M.RITUAL_HUNTER_HP           = math.floor(M.RITUAL_HUNTER_HP * 0.75)
+    M.RITUAL_HERALD_HP           = math.floor(M.RITUAL_HERALD_HP * 0.75)
+    M.RITUAL_HUNTER_PLAYER_DMG   = math.floor(M.RITUAL_HUNTER_PLAYER_DMG * 0.80)
+    M.RITUAL_HERALD_PLAYER_DMG   = math.floor(M.RITUAL_HERALD_PLAYER_DMG * 0.80)
+elseif ritual_mode == "hard" then
+    M.RITUAL_SHADOW_HP           = math.floor(M.RITUAL_SHADOW_HP * 1.35)
+    M.RITUAL_HUNTER_HP           = math.floor(M.RITUAL_HUNTER_HP * 1.35)
+    M.RITUAL_HERALD_HP           = math.floor(M.RITUAL_HERALD_HP * 1.35)
+    M.RITUAL_HUNTER_PLAYER_DMG   = math.floor(M.RITUAL_HUNTER_PLAYER_DMG * 1.20)
+    M.RITUAL_HERALD_PLAYER_DMG   = math.floor(M.RITUAL_HERALD_PLAYER_DMG * 1.20)
+    M.RITUAL_SHADOW_DAMAGE       = math.floor(M.RITUAL_SHADOW_DAMAGE * 1.20)
+end
+
 M.MUSHROOM_PREFABS = { "blue_mushroom", "green_mushroom", "red_mushroom" }
 
 M.COMPETING_ONEOF_TAGS = { "tree", "lureplant" }

@@ -79,7 +79,17 @@ STRINGS.WLOM_EXTRANGER = {
 
     DARKNESS_REWARD_JACKPOT = "Oh... the abyss was feeling unusually generous today.\nGuard that relic well.",
 
-    TRADE_REFUSE = "I have no use for that.",
+    TRADE_REFUSE = {
+        "I have no use for that.",
+        "Keep it. The dark has no appetite for this.",
+        "No. Bring me something worth the abyss.",
+    },
+
+    TRADE_ALREADY_DONE = {
+        "I already took that from you once. Do not repeat yourself.",
+        "That bargain is already sealed. Keep it.",
+        "Once was enough. The abyss remembers.",
+    },
 
     TRADES = {
         wlom_fruit       = "Sweet darkness... take this green shard in return.",
@@ -105,11 +115,34 @@ STRINGS.WLOM_EXTRANGER = {
         batwing          = "Cave vermin. Take this gem instead.",
         slurper_pelt     = "Hungry little parasites. Wear their greed around your waist.",
         guano            = "Disgusting... yet even rot feeds the dark.",
+
+        ash                     = "Dead fire. The only kind I tolerate.",
+        butter                  = "Soft, rare, ridiculous... here is something sweeter.",
+        nightmare_timepiece     = "You don't need a clock to feel the ruins breathing.",
+        slurtleslime            = "Cavern filth. Trade it for older bones.",
+        dreadstone              = "Heavy stone for weightless shadow.",
+        voidcloth               = "Unraveling the rift itself... fair enough.",
+
+        wlom_shield             = "You offer me your own creation? Fine. I'll reward you well",
+        wlom_tree_seed          = "A seed from your sanctuary... I will keep it buried where the sun never reaches.",
+        wlom_ribbon             = "Something you wore... take this shade in exchange. The sky will not touch you.",
+        wlom_corbat             = "Neat little knot. Here, this should help you work less.",
+        telestaff               = "Giving up your favorite toy? Bold. Take a sharper reach.",
+        wlom_potion_nightvision = "Trying to help ME see in the dark? How amusing...",
+        glommerwings            = "Familiar wings... too familiar. Take this watchful eye and ask no questions.",
+        reviver                 = "A beating heart for something that does not breathe... I will keep it.",
+        deerclops_eyeball       = "A cold eye. Let me give it a body.",
     },
 
     LIGHT_DROPPED = {
         "That's it... much more comfortable this way.",
         "Good. Keep it all dark.",
         "Much better. Now we can talk.",
+    },
+
+    LIGHT_PICKED_UP_AGAIN = {
+        "Picked it right back up, huh... Keep your fingers off the switch.",
+        "You just couldn't leave it on the floor, could you? Don't test my patience.",
+        "Back in your pockets already... One spark, and I am gone.",
     },
 }

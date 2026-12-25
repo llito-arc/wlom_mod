@@ -327,6 +327,28 @@ local function UpdateWiltolionSynergy(inst)
     end
 end
 
+local WLOM_CD_TIMERS = {
+    { timer = "wlom_shield_cd",   net = "_net_cd_shield" },
+    { timer = "wlom_slow_cd",     net = "_net_cd_slow" },
+    { timer = "wlom_mental_cd",   net = "_net_cd_mental" },
+    { timer = "wlom_pacify_cd",   net = "_net_cd_pacify" },
+    { timer = "wlom_exorcism_cd", net = "_net_cd_exorcism" },
+}
+
+local function SyncCooldownNetvars(inst, force_zero)
+    local timer = (not force_zero) and inst.components.timer or nil
+    for _, entry in ipairs(WLOM_CD_TIMERS) do
+        local netvar = inst[entry.net]
+        if netvar ~= nil then
+            local left = (timer ~= nil and timer:GetTimeLeft(entry.timer)) or 0
+            local secs = math.clamp(math.ceil(left), 0, 255)
+            if netvar:value() ~= secs then
+                netvar:set(secs)
+            end
+        end
+    end
+end
+
 -- [[ 2.3: Afinidad a las sombras (velocidad escalable en oscuridad) ]]
 local function UpdateShadowAffinity(inst)
     if not inst:IsValid() or inst:HasTag("playerghost") then
@@ -346,6 +368,7 @@ local function UpdateShadowAffinity(inst)
         end
     end
     UpdateWiltolionSynergy(inst)
+    SyncCooldownNetvars(inst, false)
     WlomNightVision.Update(inst)
 end
 
@@ -390,6 +413,7 @@ local function StopGlomSystems(inst)
         inst.components.sanity.neg_aura_modifiers:RemoveModifier(inst, "wiltolion_synergy")
     end
 
+    SyncCooldownNetvars(inst, true)
     WlomNightVision.Update(inst)
 end
 
@@ -425,11 +449,16 @@ local function common_postinit(inst)
     -- Capas visuales extra (aleta trasera + espejo de cabeza UP)
     WlomFins.CommonPostInit(inst)
     inst.AnimState:AddOverrideBuild("player_idles_wilson")
-    -- Red: Telekinesis y Menú de Poderes
+    -- Red: Telekinesis, Menú de Poderes y Cooldowns
     inst._net_telekinesis = net_bool(inst.GUID, "wlom.telekinesis", "wlom_tkdirty")
     inst._net_tk_target = net_entity(inst.GUID, "wlom.tk_target", "wlom_tkdirty")
     inst._net_active_power = net_tinybyte(inst.GUID, "wlom.active_power", "wlom_powerdirty")
     inst._net_drift_active = net_bool(inst.GUID, "wlom.drift_active", "wlom_powerdirty")
+    inst._net_cd_shield = net_byte(inst.GUID, "wlom.cd_shield")
+    inst._net_cd_slow = net_byte(inst.GUID, "wlom.cd_slow")
+    inst._net_cd_mental = net_byte(inst.GUID, "wlom.cd_mental")
+    inst._net_cd_pacify = net_byte(inst.GUID, "wlom.cd_pacify")
+    inst._net_cd_exorcism = net_byte(inst.GUID, "wlom.cd_exorcism")
     inst:ListenForEvent("wlom_tkdirty", OnTelekinesisDirty)
 
     if not TheNet:IsDedicated() then

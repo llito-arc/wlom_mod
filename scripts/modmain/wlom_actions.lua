@@ -230,26 +230,34 @@ local POWER_CYCLE = {
     POWERS.PACIFY,
 }
 
-GLOBAL.TheInput:AddKeyDownHandler(GLOBAL.KEY_R, function()
-    local player = GLOBAL.ThePlayer
-    if not CanUsePowerHotkeys(player) then
-        return
-    end
+local POWER_CYCLE_KEY_NAME = GetModConfigData("power_cycle_key")
+if POWER_CYCLE_KEY_NAME == nil then
+    POWER_CYCLE_KEY_NAME = "KEY_R"
+end
+local POWER_CYCLE_KEY = type(POWER_CYCLE_KEY_NAME) == "string" and GLOBAL[POWER_CYCLE_KEY_NAME] or nil
 
-    local current = GetActivePower(player)
-    local next_power = POWER_CYCLE[1]
-    for i, id in ipairs(POWER_CYCLE) do
-        if id == current then
-            next_power = POWER_CYCLE[(i % #POWER_CYCLE) + 1]
-            break
+if POWER_CYCLE_KEY ~= nil then
+    GLOBAL.TheInput:AddKeyDownHandler(POWER_CYCLE_KEY, function()
+        local player = GLOBAL.ThePlayer
+        if not CanUsePowerHotkeys(player) then
+            return
         end
-    end
 
-    if GLOBAL.TheFrontEnd ~= nil then
-        GLOBAL.TheFrontEnd:GetSound():PlaySound("dontstarve/HUD/click_move")
-    end
-    GLOBAL.SendModRPCToServer(GLOBAL.GetModRPC("wlom", "set_power"), next_power)
-end)
+        local current = GetActivePower(player)
+        local next_power = POWER_CYCLE[1]
+        for i, id in ipairs(POWER_CYCLE) do
+            if id == current then
+                next_power = POWER_CYCLE[(i % #POWER_CYCLE) + 1]
+                break
+            end
+        end
+
+        if GLOBAL.TheFrontEnd ~= nil then
+            GLOBAL.TheFrontEnd:GetSound():PlaySound("dontstarve/HUD/click_move")
+        end
+        GLOBAL.SendModRPCToServer(GLOBAL.GetModRPC("wlom", "set_power"), next_power)
+    end)
+end
 
 -- ==========================================
 -- 2. MOD RPCs
