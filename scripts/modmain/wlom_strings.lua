@@ -105,6 +105,12 @@ STRINGS.NAMES.WLOM_FRUIT  = "Shadow Fruit"
 STRINGS.NAMES.WLOM_SHIELD = "Glom Shield"
 STRINGS.RECIPE_DESC.WLOM_SHIELD = "A shadow-forged shield that blocks incoming blows."
 
+STRINGS.NAMES.WLOM_TREE_HUMONGOUS = "Great Dark Tree"
+
+STRINGS.NAMES.WLOM_TREE_VINE = "Shadow fruit vine"
+
+STRINGS.NAMES.WLOM_RITUAL_SHADOW = "Restless Shadow"
+
 -- ==========================================
 -- SURVIVORS EXAMINING WLOM
 -- ==========================================
@@ -117,7 +123,7 @@ InjectDescriptions("WLOM", {
     WICKERBOTTOM = "A terrestrial Mobula composed of benign shadow matter? Most extraordinary!",
     WOODIE       = "Quiet sort, eh? Moves smooth as a canoe on still water.",
     WAXWELL      = "Hmph. A shadow creature that doesn't answer to me... and looks like a fish, no less.",
-    WIGFRID      = "A silent guardian fröm the darkest depths! Well met, shield-bearer!",
+    WATHGRITHR      = "A silent guardian fröm the darkest depths! Well met, shield-bearer!",
     WEBBER       = "Whoa, you look like a big, cozy manta ray! Wanna nap in the shade with us?",
     WINONA       = "Not much of a talker, huh? That's alright, kid. Glad to have you watching our backs.",
     WARLY        = "Mon ami, you look chilled to the bone! Let me fix you something warm and comforting.",
@@ -142,7 +148,7 @@ InjectDescriptions("WLOM_DARKNESS", {
     WICKERBOTTOM = "A remarkably calm cluster of shadow essence. Devoid of the usual hostility.",
     WOODIE       = "Feels cold through my mittens, eh?",
     WAXWELL      = "Curious. Pure shadow, yet completely lacking in malice or ambition.",
-    WIGFRID      = "The still essence öf the abyss!",
+    WATHGRITHR      = "The still essence öf the abyss!",
     WEBBER       = "It's cold and squishy! Like a little piece of nighttime.",
     WINONA       = "Looks like soot, feels like a cool breeze. Beats me how it stays together.",
     WARLY        = "Definitely not something to toss into the crock pot.",
@@ -163,7 +169,7 @@ InjectDescriptions("WLOM_RIBBON", {
     WICKERBOTTOM = "Intricately woven from shadow fibers. Quite soothing to the touch.",
     WOODIE       = "Bit fancy for a lumberjack, eh?",
     WAXWELL      = "Someone has an eye for dark tailoring. I approve.",
-    WIGFRID      = "A banner öf velvet night!",
+    WATHGRITHR      = "A banner öf velvet night!",
     WEBBER       = "Ooh, it's super soft! Like a dark silk blanket!",
     WINONA       = "Clean stitching, even if I've got no clue what the fabric is.",
     WARLY        = "Très chic! Soft and elegant in a quiet sort of way.",
@@ -184,7 +190,7 @@ InjectDescriptions("WLOM_CORBAT", {
     WICKERBOTTOM = "A neatly knotted cravat fashioned from dark matter. Quite dignified.",
     WOODIE       = "Looks like someone's dressed for Sunday dinner, eh?",
     WAXWELL      = "Now that is proper attire. Impeccable taste.",
-    WIGFRID      = "Garb fit för a nöble guardian öf the night!",
+    WATHGRITHR      = "Garb fit för a nöble guardian öf the night!",
     WEBBER       = "Ooh, it looks super fancy! Like a little gentleman!",
     WINONA       = "Bit formal for roughing it out here, ain't it?",
     WARLY        = "Magnifique! One should always dress well when it is time to work.",
@@ -205,7 +211,7 @@ InjectDescriptions("WLOM_TREE", {
     WICKERBOTTOM = "A fascinating botanical anomaly. It appears to draw sustenance from ambient shadow.",
     WOODIE       = "I dunno, Lucy... that tree feels too quiet to chop.",
     WAXWELL      = "Shadow taking root in the soil? That is a new trick.",
-    WIGFRID      = "A tree sprung fröm the quiet halls öf Helheim!",
+    WATHGRITHR      = "A tree sprung fröm the quiet halls öf Helheim!",
     WEBBER       = "It looks spooky, but its glowing flowers are really pretty!",
     WINONA       = "Never seen timber that dark before. Better leave it be.",
     WARLY        = "What an unusual tree! I wonder what kind of fruit it grows.",
@@ -226,7 +232,7 @@ InjectDescriptions("WLOM_TREE_SEED", {
     WICKERBOTTOM = "A dormant seed infused with shadow energy. It requires careful planting.",
     WOODIE       = "Looks like a pinecone that spent too long in the dark, eh?",
     WAXWELL      = "Planting shadows now? How quaint.",
-    WIGFRID      = "The tiny heart öf a dark tree!",
+    WATHGRITHR      = "The tiny heart öf a dark tree!",
     WEBBER       = "It's a little dark seed! Can we help plant it?",
     WINONA       = "Doesn't look like much yet, does it?",
     WARLY        = "Too shadowy for seasoning. Better to plant it.",
@@ -247,7 +253,7 @@ InjectDescriptions("WLOM_TREE_SAPLING", {
     WICKERBOTTOM = "The early germination stage of that peculiar shadow tree.",
     WOODIE       = "Way too small to chop, eh?",
     WAXWELL      = "A budding little piece of darkness.",
-    WIGFRID      = "Gröw ströng, little darkling!",
+    WATHGRITHR      = "Gröw ströng, little darkling!",
     WEBBER       = "Look how tiny it is! Grow big and tall!",
     WINONA       = "Just getting started. Give it a little elbow room.",
     WARLY        = "Patience, mon ami. Good things take time to sprout.",
@@ -268,7 +274,7 @@ InjectDescriptions("WLOM_FLOWER", {
     WICKERBOTTOM = "A shadow-infused blossom. Its petals refract light in a most unusual manner.",
     WOODIE       = "Never seen a flower that color out in the woods.",
     WAXWELL      = "Delicate, dark, and surprisingly tasteful.",
-    WIGFRID      = "A blössöm plucked fröm the twilight!",
+    WATHGRITHR      = "A blössöm plucked fröm the twilight!",
     WEBBER       = "Ooh, it glows a little! It's super pretty!",
     WINONA       = "Not much for flowers, but that one's kinda neat.",
     WARLY        = "Delicate and fragrant, though perhaps not meant for the table.",
@@ -289,7 +295,7 @@ InjectDescriptions("WLOM_FRUIT", {
     WICKERBOTTOM = "A remarkably nutritious fruit, despite its shadowy origins.",
     WOODIE       = "Tastes pretty darn good, eh? Nice and cool going down.",
     WAXWELL      = "Surprisingly refined flavor for something grown in the dark.",
-    WIGFRID      = "A fruit öf the underworld! Still nö substitute för meat.",
+    WATHGRITHR      = "A fruit öf the underworld! Still nö substitute för meat.",
     WEBBER       = "Yum! It's super sweet and purple!",
     WINONA       = "Now that's a solid snack. Sweet too!",
     WARLY        = "Ohoho! What a rich, complex sweetness! Imagine the dishes I could make with this!",
@@ -310,7 +316,7 @@ InjectDescriptions("WLOM_SHIELD", {
     WICKERBOTTOM = "A formidable defensive implement forged from solid shadow. Far too heavy for me.",
     WOODIE       = "That's a serious piece of gear, eh? Not my style though.",
     WAXWELL      = "Solidified shadow shaped into a shield. Impressive craftsmanship.",
-    WIGFRID      = "A glöriöus shield öf the abyss! A shame it rejects my grasp!",
+    WATHGRITHR      = "A glöriöus shield öf the abyss! A shame it rejects my grasp!",
     WEBBER       = "Whoa, it's way too heavy for us! Looks super cool though!",
     WINONA       = "Now that's heavy-duty protection. Wish I knew how it holds its shape.",
     WARLY        = "Far too heavy for a chef, though it looks sturdy enough to stop a charging beefalo.",
@@ -347,7 +353,7 @@ InjectDescriptions("WLOM_POTION_HEAL", {
     WICKERBOTTOM = "A concentrated restorative tincture.",
     WOODIE       = "Good for patching up after a rough chop, eh?",
     WES          = "",
-    MAXWELL      = "Crude alchemy, yet surprisingly effective.",
+    WAXWELL      = "Crude alchemy, yet surprisingly effective.",
     WATHGRITHR   = "A draught to mend a warrior's wounds!",
     WEBBER       = "It's a little bitter, but it makes our boo-boos go away.",
     WINONA       = "Quick patch-up in a bottle.",
@@ -369,7 +375,7 @@ InjectDescriptions("WLOM_POTION_REGEN", {
     WICKERBOTTOM = "A sustained-release concoction. Best used at rest.",
     WOODIE       = "A nice slow brew to take the edge off.",
     WES          = "",
-    MAXWELL      = "Patience rewarded with vitality.",
+    WAXWELL      = "Patience rewarded with vitality.",
     WATHGRITHR   = "For recovery after the battle is won.",
     WEBBER       = "It tingles all the way down!",
     WINONA       = "Good for resting up between shifts.",
@@ -391,7 +397,7 @@ InjectDescriptions("WLOM_POTION_NIGHTVISION", {
     WICKERBOTTOM = "A fascinating photochemical stimulant for scotopic vision.",
     WOODIE       = "Beats carrying a torch everywhere, eh?",
     WES          = "",
-    MAXWELL      = "Borrowing the sight of the shadows. Clever.",
+    WAXWELL      = "Borrowing the sight of the shadows. Clever.",
     WATHGRITHR   = "The eyes of a night hunter!",
     WEBBER       = "Whoa, it's like having spider eyes in the dark!",
     WINONA       = "Hands-free night shift. I'm sold.",
@@ -413,7 +419,7 @@ InjectDescriptions("WLOM_POTION_SPEED", {
     WICKERBOTTOM = "A brisk stimulant. Its effects dissipate under stress.",
     WOODIE       = "Puts a real pep in your step, eh?",
     WES          = "",
-    MAXWELL      = "Swiftness for the road, not the duel.",
+    WAXWELL      = "Swiftness for the road, not the duel.",
     WATHGRITHR   = "Swift as Sleipnir—until blades clash!",
     WEBBER       = "Zoom! We can run super fast!",
     WINONA       = "Cuts the commute in half.",
@@ -440,7 +446,8 @@ STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_POTION_HEAL        = "a quick sip... enoug
 STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_POTION_REGEN       = "slow and gentle... best taken somewhere quiet."
 STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_POTION_NIGHTVISION = "a piece of my sight... so they won't fear the dark."
 STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_POTION_SPEED       = "light as a shadow..."
-
+STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_TREE_VINE          = "It lowers its fruit right within reach..."
+STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_RITUAL_SHADOW = "They're drawn to the tree's growth... I have to drive them back."
 -- Solo Wlom entiende los estados de ánimo del árbol
 STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_TREE = {
     GENERIC = "It sways gently in an unseen breeze...",
@@ -466,7 +473,7 @@ InjectDescriptions("WLOM_EXTRANGER", {
     WICKERBOTTOM = "Good heavens... an undocumented subterranean entity.",
     WOODIE       = "That's a mighty tall fella, eh?",
     WES          = "",
-    MAXWELL      = "I did not put that down here.",
+    WAXWELL      = "I did not put that down here.",
     WATHGRITHR   = "A giant of the underworld!",
     WEBBER       = "Whoa... he's huge! Does he want to trade?",
     WINONA       = "Not sure I want to get on its bad side.",
@@ -478,3 +485,39 @@ InjectDescriptions("WLOM_EXTRANGER", {
     WANDA        = "I've been across dozens of timelines and never seen that before.",
 })
 
+-- WLOM_TREE_HUMONGOUS
+InjectDescriptions("WLOM_TREE_HUMONGOUS", {
+    GENERIC      = "It's enormous! Its shadow stretches across the whole clearing.",
+    WILLOW       = "Whoa... imagine how big a fire THAT would make!",
+    WOLFGANG     = "Is mightiest spooky tree Wolfgang has ever seen!",
+    WENDY        = "A towering cathedral of shadow and quiet blooms.",
+    WX78         = "MASSIVE SHADOW FLORA DETECTED. LIGHT BLOCKAGE: OPTIMAL.",
+    WICKERBOTTOM = "An astonishing specimen. Its canopy rivals the great ocean trees.",
+    WOODIE       = "Even Lucy's a bit intimidated by a trunk that thick, eh?",
+    WAXWELL      = "Now that is an impressive monument to darkness.",
+    WATHGRITHR   = "A colossal Yggdrasil öf the abyss!",
+    WEBBER       = "Whoa, it's huge! We could build a whole treehouse up there!",
+    WINONA       = "That thing's got serious structural integrity. Look at the size of it!",
+    WARLY        = "Magnifique! You could host a whole banquet beneath its shade.",
+    WORTOX       = "A giant parasol of pure twilight! Hyuyu!",
+    WORMWOOD     = "Biggest dark friend! Very peaceful...",
+    WURT         = "WHOA! Giant purple shadow tree! Best shade ever, florp!",
+    WALTER       = "I'm gonna need a bigger notebook to sketch this one!",
+    WANDA        = "Something that big must have been growing for ages... or bent time to get there.",
+})
+
+STRINGS.CHARACTERS.WLOM.DESCRIBE.WLOM_TREE_HUMONGOUS = {
+    GENERIC = "It grew so tall... everyone will be safe beneath its shade.",
+    SAD     = "Even this big, it still gets lonely... I should visit more often.",
+    NEUTRAL = "Its canopy feels calm and steady...",
+    HAPPY   = "Its flowers shine like a quiet night sky... it's completely at peace.",
+    CROWDED = "Other plants are crowding around its great roots...",
+    SUMMER  = "The harsh sun made its flowers hide away... at least its shade keeps us cool.",
+    BURNT   = "All that quiet shelter... reduced to ash...",
+    RITUAL_ACTIVE   = "The shadows are swarming it... I need to keep them away!",
+    RITUAL_READY    = "Its roots are restless... something will happen when night falls.",
+    RITUAL_PROGRESS = "It's growing stronger each night... just a little longer.",
+    TOO_CLOSE_GIANT = "Another great tree's roots already reach this far... it can't grow any bigger here.",
+}
+
+STRINGS.CHARACTERS.GENERIC.DESCRIBE.WLOM_RITUAL_SHADOW = "It's swarming straight for the tree!"

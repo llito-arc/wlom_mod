@@ -1,27 +1,40 @@
 --[[
     ESTRUCTURA DEL ÁRBOL DE GLOM (scripts/prefabs/wlom_tree/)
     -----------------------------------------------------------------------
-    - wlom_tree.lua          : Archivo principal. Carga los módulos, crea la
-                               entidad del árbol, gestiona fases, quemado,
-                               guardado/carga y exporta todos los prefabs.
+    - wlom_tree.lua          : Archivo principal. Carga los módulos, gestiona
+                               las fases short/normal/tall, evolución a gigante,
+                               quemado, guardado/carga y exporta los prefabs.
     - wlom_tree/config.lua   : Constantes de equilibrio, colores, loot tables
-                               y tabla STAGES (añadir aquí futuras fases).
+                               y tabla STAGES.
     - wlom_tree/garden.lua   : Felicidad, visitas, cooldowns, consumo de gemas,
-                               visuales de flores, luz nocturna, spawn de
-                               darkness y ecosistema (luciérnagas/setas/bayas).
-    - wlom_tree/sapling.lua  : Prefabs del brote plantado (wlom_tree_sapling),
-                               la semilla (wlom_tree_seed) y su placer.
-    - [Futuro] night_aura.lua: Efecto visual de noche eterna solo en cliente.
-    - [Futuro] turf/flores   : Conversión de césped y flores de Glom (Paso 4).
+                               purificación, visuales de flores, luz nocturna,
+                               spawn de darkness/ecosistema y candado gigante.
+    - wlom_tree/sapling.lua  : Prefabs del brote (wlom_tree_sapling), semilla
+                               (wlom_tree_seed) y su placer.
+    - wlom_tree/humongous.lua: Prefab independiente de la fase gigante
+                               (wlom_tree_humongous) con copa, sombra y rayos.
+    - wlom_tree/vine.lua     : Prefab de las lianas colgantes (wlom_tree_vine).
+    - wlom_tree/night_aura.lua: Efecto visual de noche local en cliente.
 ]]
 require "prefabutil"
 
-local Config  = require("prefabs/wlom_tree/config")
-local Garden  = require("prefabs/wlom_tree/garden")
-local Sapling = require("prefabs/wlom_tree/sapling")
-local NightAura = require("prefabs/wlom_tree/night_aura")
+local Config      = require("prefabs/wlom_tree/config")
+local Garden      = require("prefabs/wlom_tree/garden")
+local Sapling     = require("prefabs/wlom_tree/sapling")
+local NightAura   = require("prefabs/wlom_tree/night_aura")
+local Humongous   = require("prefabs/wlom_tree/humongous")
+local vine_prefab = require("prefabs/wlom_tree/vine")
+local Ritual = require("prefabs/wlom_tree/ritual")
 
+-- Lista de prefabs precargados por el árbol normal (incluyendo su evolución)
+local TREE_PREFABS = { "wlom_tree_humongous", "wlom_ritual_shadow" }
+for _, prefab_name in ipairs(Config.TREE_PREFABS or {}) do
+    table.insert(TREE_PREFABS, prefab_name)
+end
 
+-- ==========================================
+-- FÍSICAS Y FUEGO
+-- ==========================================
 local function UpdatePhysicsRadius(inst)
     local stage_id = inst._net_stage_id ~= nil and inst._net_stage_id:value() or Config.STAGES.tall.id
     local stage = Config.STAGE_BY_ID[stage_id] or Config.STAGES.tall
@@ -35,13 +48,15 @@ local function apply_burnt_state(inst)
         inst._tick_task:Cancel()
         inst._tick_task = nil
     end
-    if inst.components.burnable ~= nil then
-        inst.components.burnable:Extinguish()
-    end
     if inst._fruit_fx_task ~= nil then
         inst._fruit_fx_task:Cancel()
         inst._fruit_fx_task = nil
     end
+    if inst.components.burnable ~= nil then
+        inst.components.burnable:Extinguish()
+    end
+
+    -- Ocultar fruta y retirar componentes activos
     inst:RemoveComponent("pickable")
     inst.AnimState:HideSymbol("fruit")
     inst.AnimState:SetSymbolLightOverride("fruit", 0)
@@ -55,23 +70,26 @@ local function apply_burnt_state(inst)
 
     inst:RemoveTag("shelter")
     inst:RemoveTag("wlom_darkness_shelter")
+    inst:AddTag("burnt")
+    Ritual.StopRitual(inst)
+
     if inst.Light ~= nil then
         inst.Light:Enable(false)
     end
-    inst:AddTag("burnt")
+    if inst.components.timer ~= nil then
+        inst.components.timer:StopTimer("purify_fuel")
+    end
 
+    -- Aspecto carbonizado
     inst.AnimState:SetSymbolLightOverride("flower", 0)
     inst.AnimState:SetMultColour(0.18, 0.18, 0.18, 1)
     inst.AnimState:Pause()
 
     inst.components.lootdropper:SetChanceLootTable(Garden.GetStageData(inst).burnt_loot)
 
+    -- Deja el tronco talable de un golpe para limpiar las cenizas
     if inst.components.workable == nil then
         inst:AddComponent("workable")
-    end
-    
-    if inst.components.timer ~= nil then
-        inst.components.timer:StopTimer("purify_fuel")
     end
     inst.components.workable:SetWorkAction(ACTIONS.CHOP)
     inst.components.workable:SetWorkLeft(1)
@@ -109,6 +127,9 @@ local function setup_burnable(inst)
     inst.components.propagator.damages = true
 end
 
+-- ==========================================
+-- FRUTAS, FASES Y EVOLUCIÓN A GIGANTE
+-- ==========================================
 local function UpdateFruitPause(inst)
     if inst.components.pickable == nil or inst:HasTag("burnt") then
         return
@@ -168,17 +189,57 @@ local function SetStage(inst, stage_name, play_spawn)
     setup_pickable(inst, stage, play_spawn and stage_name == "short")
 end
 
+-- Sustituye el árbol tall por el prefab independiente wlom_tree_humongous
+local function EvolveToHumongous(inst)
+    if inst:HasTag("burnt") or not inst:IsValid() then
+        return nil
+    end
+
+    local x, y, z = inst.Transform:GetWorldPosition()
+    Ritual.StopRitual(inst)
+    Ritual.RelocateNearbyEntities(inst)
+    local giant = SpawnPrefab("wlom_tree_humongous")
+    if giant == nil then
+        return nil
+    end
+
+    giant.Transform:SetPosition(x, y, z)
+    giant._happiness_base = inst._happiness_base or Config.HAPPINESS_MAX
+    giant._visited_today  = inst._visited_today
+    giant._neglect_days   = inst._neglect_days or 0
+    giant._space_clear    = Garden.IsSpaceClear(giant)
+
+    if giant.PlaySpawnAnim ~= nil then
+        giant:PlaySpawnAnim()
+    end
+    Garden.UpdateFlowerVisuals(giant)
+    Garden.UpdateTreeLight(giant)
+    Garden.SpawnDarkPuff(Vector3(x, y, z))
+
+    inst:Remove()
+    return giant
+end
+
 local function CheckTreeGrowth(inst)
     local stage = Garden.GetStageData(inst)
     if stage.next_stage ~= nil
         and (inst._night_progress or 0) >= stage.night_time
         and Garden.GetHappiness(inst) >= Config.HAPPINESS_MAX
     then
-        inst._night_progress = 0
-        SetStage(inst, stage.next_stage, true)
+        if stage.next_stage == "humongous" then
+            if Garden.CanEvolveToHumongous(inst) then
+                EvolveToHumongous(inst)
+            end
+        else
+            inst._night_progress = 0
+            SetStage(inst, stage.next_stage, true)
+        end
     end
 end
 
+-- ==========================================
+-- CICLO PERIÓDICO Y PERSISTENCIA
+-- ==========================================
 local function OnTreeTick(inst)
     if inst:HasTag("burnt") or not inst:IsValid() then
         return
@@ -200,6 +261,7 @@ local function OnTreeTick(inst)
     Garden.TrySpawnFlower(inst)
     Garden.UpdateTreeLight(inst)
     Garden.UpdateFlowerVisuals(inst)
+    Ritual.TryStartRitual(inst)
     CheckTreeGrowth(inst)
 end
 
@@ -207,23 +269,28 @@ local function on_save(inst, data)
     if inst:HasTag("burnt") or (inst.components.burnable ~= nil and inst.components.burnable:IsBurning()) then
         data.burnt = true
     end
-    data.size = inst.size
-    data.happiness_base = inst._happiness_base
-    data.night_progress = inst._night_progress
-    data.visited_today = inst._visited_today
-    data.neglect_days = inst._neglect_days
+    Ritual.OnSave(inst, data)
+    data.size               = inst.size
+    data.happiness_base     = inst._happiness_base
+    data.night_progress     = inst._night_progress
+    data.visited_today      = inst._visited_today
+    data.neglect_days       = inst._neglect_days
+    data.humongous_unlocked = inst._humongous_unlocked
+    data.humongous_req      = inst._humongous_req
 end
 
 local function on_load(inst, data)
     if data == nil then
         return
     end
-
-    inst._happiness_base = data.happiness_base or 0
-    inst._night_progress = data.night_progress or 0
-    inst._visited_today = data.visited_today or false
-    inst._neglect_days = data.neglect_days or 0
-    inst._space_clear = Garden.IsSpaceClear(inst)
+    Ritual.OnLoad(inst, data)
+    inst._happiness_base     = data.happiness_base or 0
+    inst._night_progress     = data.night_progress or 0
+    inst._visited_today      = data.visited_today or false
+    inst._neglect_days       = data.neglect_days or 0
+    inst._humongous_unlocked = data.humongous_unlocked or false
+    inst._humongous_req      = data.humongous_req or {}
+    inst._space_clear        = Garden.IsSpaceClear(inst)
 
     SetStage(inst, Config.STAGES[data.size] ~= nil and data.size or "tall", false)
 
@@ -237,6 +304,7 @@ local function on_sleep(inst)
     inst:RemoveComponent("burnable")
     inst:RemoveComponent("propagator")
     inst:RemoveComponent("inspectable")
+    if inst._ritual_active then Ritual.FailRitual(inst) end
     if is_burning then
         inst:AddTag("burnt")
     end
@@ -257,6 +325,9 @@ local function on_wake(inst)
     end
 end
 
+-- ==========================================
+-- CONSTRUCTOR DE PREFABS (short / normal / tall)
+-- ==========================================
 local function make_tree(name, default_stage_name)
     local default_stage = Config.STAGES[default_stage_name] or Config.STAGES.tall
 
@@ -268,12 +339,14 @@ local function make_tree(name, default_stage_name)
         inst.entity:AddSoundEmitter()
         inst.entity:AddMiniMapEntity()
         inst.entity:AddLight()
+        inst.entity:AddNetwork()
+
+        -- Luz bioluminiscente nocturna
         inst.Light:SetColour(Config.LIGHT_COLOR[1], Config.LIGHT_COLOR[2], Config.LIGHT_COLOR[3])
         inst.Light:SetFalloff(Config.LIGHT_FALLOFF)
         inst.Light:SetIntensity(default_stage.light_intensity)
         inst.Light:SetRadius(default_stage.light_radius)
         inst.Light:Enable(false)
-        inst.entity:AddNetwork()
 
         MakeObstaclePhysics(inst, default_stage.physics_radius)
         inst:SetDeploySmartRadius(DEPLOYSPACING_RADIUS[DEPLOYSPACING.PLACER_DEFAULT] / 2)
@@ -304,22 +377,26 @@ local function make_tree(name, default_stage_name)
             return inst
         end
 
+        -- Estado interno del servidor
         inst.color = 0.85 + math.random() * 0.15
         inst.AnimState:SetMultColour(inst.color, inst.color, inst.color, 1)
 
-        inst._happiness_base = 0
-        inst._night_progress = 0
-        inst._visited_today = true
-        inst._neglect_days = 0
-        inst._space_clear = Garden.IsSpaceClear(inst)
+        inst._happiness_base     = 0
+        inst._night_progress     = 0
+        inst._visited_today      = true
+        inst._neglect_days       = 0
+        inst._humongous_unlocked = false
+        inst._humongous_req      = {}
+        inst._space_clear        = Garden.IsSpaceClear(inst)
 
+        -- Componentes principales
         inst:AddComponent("inspectable")
         inst.components.inspectable.getstatus = Garden.InspectTree
 
         inst:AddComponent("lootdropper")
         inst:AddComponent("timer")
         inst:ListenForEvent("timerdone", Garden.OnPurifyTimerDone)
-        
+
         inst:AddComponent("prototyper")
         inst.components.prototyper.trees = TUNING.PROTOTYPER_TREES.WLOM_TREE
 
@@ -332,6 +409,7 @@ local function make_tree(name, default_stage_name)
         inst.SetStage = SetStage
         SetStage(inst, default_stage_name, false)
 
+        -- Eventos del mundo y tick periódico
         inst:WatchWorldState("issummer", function(target)
             Garden.UpdateFlowerVisuals(target)
             UpdateFruitPause(target)
@@ -340,13 +418,19 @@ local function make_tree(name, default_stage_name)
         inst:WatchWorldState("isnight", Garden.UpdateTreeLight)
         inst._tick_task = inst:DoPeriodicTask(Config.TICK_INTERVAL, OnTreeTick, math.random() * Config.TICK_INTERVAL)
 
-        inst.GetHappiness = Garden.GetHappiness
+        -- Helpers públicos y consola de pruebas
+        inst.GetHappiness             = Garden.GetHappiness
         inst.GetDarknessShelterRadius = Garden.GetDarknessShelterRadius
+        inst.CheckTreeGrowth          = CheckTreeGrowth
+        inst.EvolveToHumongous        = EvolveToHumongous
+        inst.UnlockHumongous          = Garden.UnlockHumongousEvolution
         inst.ForceGrow = function(target)
             local stage = Garden.GetStageData(target)
             target._happiness_base = Config.HAPPINESS_MAX
             target._space_clear = true
-            if stage.next_stage ~= nil then
+            if stage.next_stage == "humongous" then
+                return EvolveToHumongous(target)
+            elseif stage.next_stage ~= nil then
                 target._night_progress = 0
                 SetStage(target, stage.next_stage, true)
             else
@@ -364,22 +448,30 @@ local function make_tree(name, default_stage_name)
             Garden.UpdateFruitVisuals(target)
         end
         inst.OnEntitySleep = on_sleep
-        inst.OnEntityWake = on_wake
+        inst.OnEntityWake  = on_wake
 
         inst.AnimState:SetTime(math.random() * 0.5)
 
         return inst
     end
 
-    return Prefab(name, fn, Config.TREE_ASSETS, Config.TREE_PREFABS)
+    return Prefab(name, fn, Config.TREE_ASSETS, TREE_PREFABS)
 end
 
+-- ==========================================
+-- EXPORTACIÓN DE TODOS LOS PREFABS DEL ÁRBOL
+-- ==========================================
 local sapling_prefab, seed_prefab, seed_placer = Sapling.MakePrefabs()
+local humongous_prefab = Humongous.MakePrefab()
+local ritual_shadow_prefab = Ritual.MakePrefab()
 
 return make_tree("wlom_tree", "tall"),
        make_tree("wlom_tree_short", "short"),
        make_tree("wlom_tree_normal", "normal"),
        make_tree("wlom_tree_tall", "tall"),
+       humongous_prefab,
+       vine_prefab,
        sapling_prefab,
        seed_prefab,
-       seed_placer
+       seed_placer,
+       ritual_shadow_prefab

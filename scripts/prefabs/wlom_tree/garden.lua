@@ -435,6 +435,50 @@ function M.TrySpawnFlower(inst)
     inst.components.timer:StartTimer("flower_spawn_cd", stage.flower_spawn_cd)
 end
 
+function M.CanEvolveToHumongous(inst)
+    if not Config.HUMONGOUS_REQUIREMENT_ENABLED then
+        return true
+    end
+
+    -- [FUTURO] Aquí añadiremos la condición real (ítem, ritual, fase lunar, contador, etc.)
+    return inst._humongous_unlocked == true
+end
+
+function M.UnlockHumongousEvolution(inst)
+    if inst:HasTag("burnt") or not inst:IsValid() then
+        return false
+    end
+
+    inst._humongous_unlocked = true
+    M.SpawnDarkPuff(inst:GetPosition())
+
+    if inst.CheckTreeGrowth ~= nil then
+        inst:CheckTreeGrowth()
+    end
+    return true
+end
+
+function M.IsTooCloseToHumongous(inst)
+    if TheWorld._wlom_humongous_trees == nil then
+        return false
+    end
+
+    local min_dist = Config.HUMONGOUS_MIN_DISTANCE or 200
+    local min_dist_sq = min_dist * min_dist
+    local x, _, z = inst.Transform:GetWorldPosition()
+
+    for tree in pairs(TheWorld._wlom_humongous_trees) do
+        if tree:IsValid() and tree ~= inst and not tree:HasTag("burnt") then
+            local tx, _, tz = tree.Transform:GetWorldPosition()
+            local dx, dz = tx - x, tz - z
+            if (dx * dx + dz * dz) < min_dist_sq then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 function M.InspectTree(inst, viewer)
     if viewer == nil or viewer.prefab ~= "wlom" then
         return nil
@@ -442,9 +486,30 @@ function M.InspectTree(inst, viewer)
     if inst:HasTag("burnt") then
         return "BURNT"
     end
+    if inst._ritual_active then
+        return "RITUAL_ACTIVE"
+    end
     if inst.prefab ~= "wlom_tree_sapling" and TheWorld.state.issummer and not TheWorld:HasTag("cave") then
         return "SUMMER"
     end
+
+    -- Estados de evolución a gigante (solo en fase tall)
+    if inst.size == "tall" and Config.HUMONGOUS_REQUIREMENT_ENABLED then
+        local stage = M.GetStageData(inst)
+        local is_mature = (inst._night_progress or 0) >= (stage.night_time or 0)
+        local is_happy = M.GetHappiness(inst) >= Config.HAPPINESS_MAX
+
+        if (inst._ritual_progress or 0) > 0 then
+            return "RITUAL_PROGRESS"
+        end
+        if is_mature and is_happy then
+            if M.IsTooCloseToHumongous(inst) then
+                return "TOO_CLOSE_GIANT"
+            end
+            return "RITUAL_READY"
+        end
+    end
+
     local h = M.GetHappiness(inst)
     if h >= Config.HAPPINESS_MAX then
         return "HAPPY"

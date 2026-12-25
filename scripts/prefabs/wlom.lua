@@ -5,6 +5,7 @@ local WlomNightVision = require "modmain/wlom_nightvision"
 
 local assets = {
     Asset("SCRIPT", "scripts/prefabs/player_common.lua"),
+    Asset("ANIM", "anim/player_idles_wilson.zip"),
 }
 
 -- ===========================================================================
@@ -423,7 +424,7 @@ local function common_postinit(inst)
 
     -- Capas visuales extra (aleta trasera + espejo de cabeza UP)
     WlomFins.CommonPostInit(inst)
-
+    inst.AnimState:AddOverrideBuild("player_idles_wilson")
     -- Red: Telekinesis y Menú de Poderes
     inst._net_telekinesis = net_bool(inst.GUID, "wlom.telekinesis", "wlom_tkdirty")
     inst._net_tk_target = net_entity(inst.GUID, "wlom.tk_target", "wlom_tkdirty")
@@ -441,7 +442,7 @@ end
 local function master_postinit(inst)
     inst.starting_inventory = start_inv[TheNet:GetServerGameMode()] or start_inv.default
     inst.soundsname = "wlom"
-
+    inst.customidleanim = "idle_wilson"
     -- Capas visuales extra (servidor)
     WlomFins.MasterPostInit(inst)
 

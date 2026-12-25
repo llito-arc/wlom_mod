@@ -143,7 +143,7 @@ end
 local WLOM_TREES = {}
 local GARDEN_HERE_RADIUS = 12 -- Si ya estás dentro de este radio, ignora ese árbol y busca el siguiente más cercano
 
-AddPrefabPostInit("wlom_tree", function(inst)
+local function RegisterGardenTree(inst)
     if not GLOBAL.TheWorld.ismastersim then
         return
     end
@@ -152,7 +152,11 @@ AddPrefabPostInit("wlom_tree", function(inst)
     inst:ListenForEvent("onremove", function()
         WLOM_TREES[inst] = nil
     end)
-end)
+end
+
+for _, tree_prefab in ipairs({ "wlom_tree", "wlom_tree_humongous" }) do
+    AddPrefabPostInit(tree_prefab, RegisterGardenTree)
+end
 
 local function IsTeleportAlly(caster, target)
     if target == nil or not target:IsValid() then
@@ -222,10 +226,11 @@ function WLOM_TELESTAFF.GetGardenDestination(caster, target)
     end
 
     local gx, _, gz = best_tree.Transform:GetWorldPosition()
+    local spawn_radius = math.max(2.5, (best_tree:GetPhysicsRadius(0) or 0) + 1.5)
     local offset = GLOBAL.FindWalkableOffset(
         GLOBAL.Vector3(gx, 0, gz),
         math.random() * 2 * math.pi,
-        2.5,
+        spawn_radius,
         12,
         true,
         false
@@ -234,7 +239,7 @@ function WLOM_TELESTAFF.GetGardenDestination(caster, target)
     if offset ~= nil then
         return gx + offset.x, 0, gz + offset.z
     end
-    return gx + 2, 0, gz
+    return gx + spawn_radius, 0, gz
 end
 
 -- ===========================================================================

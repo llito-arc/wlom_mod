@@ -601,10 +601,6 @@ AddComponentPostInit("playercontroller", function(self)
                         GLOBAL.SendModRPCToServer(GLOBAL.GetModRPC("wlom", "mental_cast"), target)
                         return
                     end
-                
-                elseif active_power == POWERS.EXORCISM then
-                    GLOBAL.SendModRPCToServer(GLOBAL.GetModRPC("wlom", "exorcism_cast"))
-                    return
 
                 elseif active_power == POWERS.PACIFY then
                     local target = GLOBAL.TheInput:GetWorldEntityUnderMouse()

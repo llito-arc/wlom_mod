@@ -27,6 +27,13 @@ AddPrototyperDef("wlom_tree", {
     filter_text = "Glom's Tree",
 })
 
+AddPrototyperDef("wlom_tree_humongous", {
+    icon_atlas = DARKNESS_ATLAS,
+    icon_image = DARKNESS_IMAGE,
+    is_crafting_station = true,
+    filter_text = "Glom's Tree",
+})
+
 
 
 local function DarknessIngredient(amount)
